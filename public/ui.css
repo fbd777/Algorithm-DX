@@ -56,10 +56,6 @@
 .dx-library-card .dx-library-metrics > div { min-width:0; }
 .dx-library-metrics strong { overflow-wrap:anywhere; }
 .dx-library-list .dx-library-card-foot > span { flex-basis:auto; margin-right:auto; }
-.dx-more { z-index:5; }
-.dx-more[open] { display:block; }
-.dx-more > :not(summary) { position:relative; display:block; padding:10px 14px; background:#192538; border:1px solid var(--border); margin-top:6px; border-radius:8px; color:var(--text-dim); }
-.dx-more[open] { padding:8px; margin:-8px; background:#111c2c; border:1px solid var(--border); border-radius:12px; }
 .practice-tools .input { width:100%; }
 .dx-practice-panels .dx-pending-row { padding:16px; border:1px solid #2b394e; border-radius:12px; background:#111c2b; margin-bottom:10px; gap:10px 14px; }
 .dx-practice-panels .practice-title { font-size:15px; font-weight:600; color:var(--text); }
@@ -142,7 +138,6 @@
 .help-page summary { cursor:pointer; color:var(--text); }
 .analytics-controls { gap:10px; }
 .analytics-controls .stat-control { min-width:0; }
-.analytics-note { line-height:1.8; }
 .stats-toolbar > div:last-child { flex-shrink:0; }
 .today-heading { flex-wrap:wrap; }
 @media(max-width:760px) {

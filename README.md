@@ -6,43 +6,46 @@
 
 **官方 QQ 群：1131941735**。欢迎交流练习心得、反馈使用问题与功能建议。
 
-[下载 v0.2.2（ZIP）](https://github.com/fbd777/Algorithm-DX/archive/refs/tags/v0.2.2.zip) · [版本说明](https://github.com/fbd777/Algorithm-DX/releases/tag/v0.2.2) · [Node.js 官方下载](https://nodejs.org/en/download) · [安装指南](docs/local-install.md) · [平台说明](docs/platforms.md) · [反馈问题](https://github.com/fbd777/Algorithm-DX/issues)
+[下载 v0.3.0（ZIP）](https://github.com/fbd777/Algorithm-DX/archive/refs/tags/v0.3.0.zip) · [版本说明](https://github.com/fbd777/Algorithm-DX/releases/tag/v0.3.0) · [Node.js 官方下载](https://nodejs.org/en/download) · [安装指南](docs/local-install.md) · [平台说明](docs/platforms.md) · [反馈问题](https://github.com/fbd777/Algorithm-DX/issues)
 
 - **B50 与成绩结算**：计时练习、自动识别 AC、保存用时，查看达成率、评级与 DX Rating 变化。
 - **多平台记录**：集中查看 AC 记录、题目与逐次练习历史。
 - **练习数据**：年度热力图、今日时间线、提交趋势和题目分布。
-- **题友圈**：关注题友，看看他们在不同平台的做题动态。
+- **题友圈**：一起查看自己和关注题友在不同平台的做题动态。
 - **随机练习**：按难度档位、范围和标签抽题，或练习按当前水平推荐的每日一题。
 - **本地优先**：数据保存在本地，启动新版自动迁移数据。
 
-## v0.2.2 更新
+## v0.3.0 更新
 
-- 全站采用统一的明暗主题，调整中文字体、导航和页面布局。
-- B50 使用紧凑成绩卡，突出完成度和评级，单题 Rating 作为辅助信息；个人总 Rating 保留七种框体。
-- 结算默认角色改为迪拉熊，重新整理判定、用时和 Rating 的排版。
-- 四题挑战采用共享时间槽与独立用时，题目在新标签页打开，原页面保留倒计时。详细规则见[随机练习说明](docs/dan.md)。
-- 更新使用指南，新增官方 QQ 群入口；启动时自动备份并升级旧数据库。
+- 打开主页就能输入 Codeforces 题号、粘贴题目链接，或继续上次的练习。页面底部显示版本号，可手动检查更新。
+- 「练习中心」汇集计时练习、每日一题、随机练习和四题挑战。首次打开默认使用暗色主题。
+- 点击热力图上的日期可查看当天的 AC 记录。题友圈也能看到自己的动态。
+- 新成绩进入 B50 时，即使总 Rating 没变，也会播放定位动画。调整结算窗口和练习数据页的排版，修复「更多」菜单展开问题。
 
 ## 功能预览
 
-以下为 v0.2.2 的界面截图，均使用**虚拟演示数据**，以深色模式为例。点击图片可查看原图。
+以下为 v0.3.0 的界面截图，均使用**虚拟演示数据**，以深色模式为例。点击图片可查看原图。
 
-| 计时与成绩结算 | B50 成绩总览 |
+| 主页 | 计时练习 |
 | --- | --- |
-| [![迪拉熊成绩结算，虚拟演示数据](docs/images/settlement-022.png)](docs/images/settlement-022.png) | [![新版 B50 成绩卡，虚拟演示数据](docs/images/b50-022.png)](docs/images/b50-022.png) |
+| [![主页，虚拟演示数据](docs/images/home-030.png)](docs/images/home-030.png) | [![计时练习，虚拟演示数据](docs/images/practice-030.png)](docs/images/practice-030.png) |
 
-| 随机练习与四题挑战 | 练习数据与今日练习 |
+| 四题挑战 | 成绩结算 |
 | --- | --- |
-| [![随机练习与四题挑战，虚拟演示数据](docs/images/random-practice-022.png)](docs/images/random-practice-022.png) | [![练习热力图与今日练习，虚拟演示数据](docs/images/practice-overview-022.png)](docs/images/practice-overview-022.png) |
+| [![四题挑战，虚拟演示数据](docs/images/challenge-030.png)](docs/images/challenge-030.png) | [![成绩结算，虚拟演示数据](docs/images/settlement-030.png)](docs/images/settlement-030.png) |
 
-| 多平台 AC 记录 | 题友圈 |
+| B50 成绩总览 | 练习数据 |
 | --- | --- |
-| [![多平台 AC 记录，虚拟演示数据](docs/images/ac-records-022.png)](docs/images/ac-records-022.png) | [![题友圈动态，虚拟演示数据](docs/images/friends-circle-022.png)](docs/images/friends-circle-022.png) |
+| [![B50 成绩总览，虚拟演示数据](docs/images/b50-030.png)](docs/images/b50-030.png) | [![练习数据，虚拟演示数据](docs/images/practice-overview-030.png)](docs/images/practice-overview-030.png) |
+
+| 按日期查看 AC 记录 | 题友圈 |
+| --- | --- |
+| [![按日期查看 AC 记录，虚拟演示数据](docs/images/ac-records-030.png)](docs/images/ac-records-030.png) | [![题友圈，虚拟演示数据](docs/images/friends-circle-030.png)](docs/images/friends-circle-030.png) |
 
 ## 下载与版本
 
-- **首次使用**：[下载 v0.2.2 源码 ZIP](https://github.com/fbd777/Algorithm-DX/archive/refs/tags/v0.2.2.zip)，解压后按下方步骤启动。
-- **版本记录**：[v0.2.2 发布说明](https://github.com/fbd777/Algorithm-DX/releases/tag/v0.2.2) · [全部版本](https://github.com/fbd777/Algorithm-DX/releases)。
+- **首次使用**：[下载 v0.3.0 源码 ZIP](https://github.com/fbd777/Algorithm-DX/archive/refs/tags/v0.3.0.zip)，解压后按下方步骤启动。
+- **版本记录**：[v0.3.0 发布说明](https://github.com/fbd777/Algorithm-DX/releases/tag/v0.3.0) · [全部版本](https://github.com/fbd777/Algorithm-DX/releases)。
 - **最新改动**：[下载 main 分支 ZIP](https://github.com/fbd777/Algorithm-DX/archive/refs/heads/main.zip)，内容可能领先于发布版本。
 - **运行环境**：[Node.js 官方下载](https://nodejs.org/en/download)，推荐选择 **24.x LTS 的最新补丁版本（24.22.1 或更新的 24.x 版本）**。Windows 用户选择对应架构的安装程序（通常为 x64 MSI），保留加入 PATH 的默认选项。
 
@@ -56,7 +59,7 @@
 
 ### Windows
 
-1. [下载 v0.2.2](https://github.com/fbd777/Algorithm-DX/archive/refs/tags/v0.2.2.zip) 并解压。
+1. [下载 v0.3.0](https://github.com/fbd777/Algorithm-DX/archive/refs/tags/v0.3.0.zip) 并解压。
 2. 打开解压后的文件夹，找到 `create-desktop-shortcut.cmd`（与 `README.md` 在同一层），双击运行。完成后，桌面会出现 **Algorithm DX** 快捷方式。
 3. 双击桌面的 **Algorithm DX** 快捷方式启动程序并打开页面。首次启动会自动创建数据库和「我」用户。
 4. 在页面「账号管理」绑定平台账号，按需配置登录态并同步。

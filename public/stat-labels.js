@@ -27,11 +27,6 @@ export function difficultyLabel(platform, value) {
   if (platform === 'codeforces') return `Rating ${value}`;
   return `难度值 ${value}`;
 }
-export function difficultyNote(platform) {
-  if (platform === 'luogu') return '洛谷题目等级 · 按由易到难排列 · 数值表示去重 AC 题数';
-  if (platform === 'codeforces') return '题目 Rating，越高通常越难；不是个人 Rating 或 DX 定数 · 单位：题';
-  return '按本地保存的题目难度值统计；未提供难度单列，不转换为其他平台等级 · 单位：题';
-}
 export function mergeLanguages(rows) {
   const result = new Map();
   for (const row of rows) { const label=languageLabel(row.label); result.set(label,(result.get(label)||0)+row.count); }

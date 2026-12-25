@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>使用指南 · Algorithm DX</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/ui.css">
 <link rel="stylesheet" href="/help.css">
-<meta name="color-scheme" content="light dark">
-<script>/* 首屏前定好主题，避免先亮后暗 */(function(){try{var t=localStorage.getItem('mm-theme');if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.mmTheme=t;document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.dataset.mmTheme='light';}})();</script>
+<meta name="color-scheme" content="dark light">
+<script src="/theme-init.js"></script>
 <link rel="stylesheet" href="/vendor/maimai/fonts.css"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/theme-dark.css">
 </head>
 <body class="mm-theme">
@@ -10,18 +10,19 @@
 <header class="topbar site-header">
   <a class="brand" href="/">
     <span class="mark" aria-hidden="true"></span>
-    <div class="brand-text"><h1>Algorithm DX</h1><p>记录练习，查看进步</p></div>
+    <div class="brand-text"><h1>Algorithm DX</h1></div>
   </a>
   <nav class="nav" id="mmNav" aria-label="主导航">
-    <a class="btn btn-ghost" href="/">AC 记录</a>
-    <a class="btn btn-ghost" href="/circle.html">题友圈</a>
-    <a class="btn btn-ghost" href="/dx.html">DX Rating</a>
-    <a class="btn btn-ghost" href="/dan.html">随机练习</a>
+    <a class="btn btn-ghost" href="/">主页</a>
+    <a class="btn btn-ghost" href="/dan.html">练习中心</a>
+    <a class="btn nav-group-start btn-ghost" href="/records.html">AC 记录</a>
     <a class="btn btn-ghost" href="/stats.html">练习数据</a>
-    <a class="btn btn-ghost" href="/?admin=1">账号管理</a>
+    <a class="btn btn-ghost" href="/dx.html">DX Rating</a>
+    <a class="btn nav-group-start btn-ghost" href="/circle.html">题友圈</a>
+    <a class="btn nav-group-start btn-ghost" href="/records.html?admin=1">账号管理</a>
     <a class="btn btn-primary" href="/help.html" aria-current="page">使用指南</a>
   </nav>
-  <button class="mm-theme-btn" id="mmThemeBtn" type="button" role="switch" aria-checked="false" aria-label="深色模式" title="切换到深色模式"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="mm-theme-btn__moon" d="M20.2 14.6A8.7 8.7 0 0 1 9.4 3.8a8.7 8.7 0 1 0 10.8 10.8Z"/><circle class="mm-theme-btn__sun" cx="12" cy="12" r="4.7"/></svg></button>
+  <button class="mm-theme-btn" id="mmThemeBtn" type="button" role="switch" aria-checked="true" aria-label="深色模式" title="切换到浅色模式"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="mm-theme-btn__moon" d="M20.2 14.6A8.7 8.7 0 0 1 9.4 3.8a8.7 8.7 0 1 0 10.8 10.8Z"/><circle class="mm-theme-btn__sun" cx="12" cy="12" r="4.7"/></svg></button>
   <button class="mm-menu-btn" id="mmMenuBtn" type="button" aria-expanded="false" aria-controls="mmNav" aria-label="打开菜单">
     <span></span><span></span>
   </button>
@@ -30,7 +31,7 @@
   <span class="stats-eyebrow">GETTING STARTED</span>
   <h2>使用指南</h2>
   <p>第一次用建议先绑定账号、同步记录，再开始一次计时练习。Cookie、群组比赛和评分公式可以用到的时候再看。</p>
-  <a class="btn btn-ghost" href="/?admin=1">前往账号管理</a>
+  <a class="btn btn-ghost" href="/records.html?admin=1">前往账号管理</a>
 </div>
 <nav class="help-toc" aria-label="入门教程目录">
   <a href="#start">1. 绑定账号</a><a href="#identity">2. 账号怎么填</a><a href="#sync">3. 同步记录</a><a href="#dx">4. 记录用时</a><a href="#dan">5. 随机练习</a><a href="#faq">6. 常见问题</a>
@@ -41,11 +42,11 @@
 <h2>1. 绑定你的第一个平台账号</h2>
 <p>Algorithm DX 把各平台的做题记录汇总到这台电脑上，无需另行注册。你只需要有对应平台的账号；还没有的话，先去该平台注册。</p>
 <ol>
-  <li>打开<a href="/?admin=1">「账号管理」</a>，找到「添加平台账号」。</li>
+  <li>打开<a href="/records.html?admin=1">「账号管理」</a>，找到「添加平台账号」。</li>
   <li>在「这个账号属于谁」中选择已有的<strong>「我」</strong>。只有列表中没有自己时，才选「添加一个人」，填写本地显示名称并勾选「标记为『我』」。以后添加自己的其他平台账号，也选择同一个人。</li>
   <li>选择平台，填写平台用户名或用户 ID。不确定填什么时，查看下面的<a href="#identity">账号填写表</a>。洛谷、码蹄集还需要登录 Cookie；普通 Codeforces 记录不需要。</li>
   <li>点击「保存账号」。看到账号出现在「已绑定账号」中后，点击页面顶部的「同步最新数据」。如果页面已经显示正在获取，等它完成即可。</li>
-  <li>打开<a href="/">「AC 记录」</a>查看已通过的题目，或打开<a href="/stats.html">「练习数据」</a>查看提交统计。AC 指答案已通过平台评测。没有记录时，先查看账号的同步状态，按<a href="#faq">常见问题</a>排查。</li>
+  <li>打开<a href="/records.html">「AC 记录」</a>查看已通过的题目，或打开<a href="/stats.html">「练习数据」</a>查看提交统计。AC 指答案已通过平台评测。没有记录时，先查看账号的同步状态，按<a href="#faq">常见问题</a>排查。</li>
 </ol>
 <p>想查看题友的记录？为对方「添加一个人」，不要勾选「我」，再绑定对方的平台账号。同一位题友的多个账号归到同一个本地名称下。这里的关注只影响本机展示，不会通知对方；能读取哪些记录取决于平台的公开范围。</p>
 </section>
@@ -70,7 +71,7 @@
 <section id="sync">
 <h2>3. 同步最新数据，还是回补历史？</h2>
 <ul>
-  <li><strong>同步最新数据：</strong>获取最近的提交，适合日常使用。打开或刷新页面时也会尝试自动同步；短时间内重复打开可能沿用刚刚同步的结果。</li>
+  <li><strong>同步最新数据：</strong>获取最近的提交，适合日常使用。打开或刷新页面时会尝试自动同步。从比赛页面切回 AC 记录、练习数据或题友圈时也会检查更新。同步完成后一分钟内会沿用已有结果。</li>
   <li><strong>回补历史：</strong>获取更早的提交。在「账号管理」中找到对应账号的「回补历史」操作。记录很多时需要多轮，下一轮会接着已保存的进度读取。普通自动同步不会补齐历史。</li>
 </ul>
 <p>两种操作都会把读取到的记录存到本机，不会替你向平台提交答案。同步失败或断网时，已有记录仍会保留。</p>
@@ -83,6 +84,11 @@
   <li><strong>洛谷、码蹄集：</strong>配置自己的 Cookie 后，可同步近期记录并回补当前登录账号有权查看的历史。</li>
 </ul>
 <p>「同步成功」不代表全部历史已经补齐；「可见历史已回补」也只表示当前数据源可读取的记录已遍历完。统计以本机已经保存的数据为准，未获取到的记录不能当作没有做过。</p>
+<details><summary id="statistics">练习数据怎么统计？</summary>
+<p>热力图汇总所选用户的全部平台。点击日期可查看当天的 AC 记录。每天按平台和题号去重，首次 AC 以本机已同步的历史为准，洛谷比赛临时题号不计入题数。</p>
+<p>平台筛选作用于今日练习和历史统计，日期筛选只影响历史统计。今日时间线按用户、平台和题号汇总，显示最后一次 AC 的时间和当天最近一次有效用时。提交节奏图中，绿色代表 AC，灰蓝色代表其他提交。</p>
+<p>统计维度参考 <a href="https://greasyfork.org/en/scripts/465176/code" target="_blank" rel="noopener">Codeforces Analytics</a>。一道题有多个标签时，每个标签各计一次。难度沿用各平台的题目评级。</p>
+</details>
 <details><summary>同步状态怎么理解？</summary>
 <ul>
   <li>「已保存 / 已绑定」：账号或登录配置已经保存，接着看同步结果。</li>
@@ -98,8 +104,8 @@
 <p>同步得到的是<strong>提交记录</strong>，通常不能直接知道你思考了多久。要计算练习成绩，还需要实际用时。<strong>DX Rating 和 B50 目前只为 Codeforces 题目计分。</strong></p>
 <h3>现在准备做题：使用计时器</h3>
 <ol>
-  <li>先绑定自己的 CF 账号，打开<a href="/dx.html">「DX Rating」</a>，在页面顶部选择自己。</li>
-  <li>在「准备就绪，开始解题」区域填写题号，例如 <code>2259:A</code>，或粘贴 CF 题目链接。这道题不需要已有提交。</li>
+  <li>绑定自己的 CF 账号后，从主页进入<a href="/dan.html?mode=timer">「练习中心 → 计时练习」</a>。</li>
+  <li>填写题号，例如 <code>2259:A</code>，或粘贴 CF 题目链接。这道题不需要已有提交。</li>
   <li>准备好题目和写代码的工具，选择本次练习类型，点击「开始计时」。如果是首次自己完成，选择「首次独立解题」；使用过提示、题解或 AI，就选择相应的辅助选项。</li>
   <li>在 CF 用绑定的账号提交答案。通过后，应用会自动检查并保存用时；也可点击「已提交，立即检查」。结算后可在「练习历史」查看这次记录。</li>
 </ol>
@@ -128,7 +134,7 @@
 <h2>5. 不知道做哪道题？试试随机练习</h2>
 <ol>
   <li>先绑定 CF 账号并同步一次，减少抽到做过的题。抽题会排除本机已保存的提交和计时记录中出现过的题，包括归档账号的记录。</li>
-  <li>打开<a href="/dan.html">「随机练习」</a>。只练一道时，选「每日一题」、难度档位，或设置难度范围和标签后点击「按条件抽一道」。</li>
+  <li>在<a href="/dan.html?mode=single">「练习中心 → 随机练习」</a>选难度档位，或设置难度范围和标签后点击「按条件抽一道」。也可以在主页直接选择「每日一题」或「四题挑战」。</li>
   <li>抽到题后，先看到难度；点击「开始做题」才会揭晓题目、打开 CF 并开始计时。原页面会继续显示用时。如果浏览器没有打开新标签页，点击「回到 Codeforces」。</li>
   <li>使用绑定的账号提交，通过后等待结算。成绩会保存到「练习历史」，满足计分条件的成绩可参与 B50。</li>
 </ol>
@@ -147,8 +153,10 @@
 
 <section id="faq">
 <h2>6. 常见问题</h2>
+<h3>如何检查更新？</h3>
+<p>点击<a href="/">主页</a>版本号旁的「检查更新」，查看 GitHub 上最新的正式版。点击「查看发布页」可以阅读更新说明、下载新版本。检查更新不会安装文件或更改本地数据。</p>
 <details><summary>账号保存了，为什么看不到做题记录？</summary>
-<p>先在「已绑定账号」确认平台和账号 ID 正确，再看同步是否完成。提示「待配置」时补充 Cookie；提示失败时按具体原因处理。只有近期记录时，尝试「回补历史」，并查看<a href="#sync">平台支持范围</a>。首页「AC 记录」只显示已通过的题，失败提交可在练习数据中查看。</p>
+<p>先在「已绑定账号」确认平台和账号 ID 正确，再看同步是否完成。提示「待配置」时补充 Cookie；提示失败时按具体原因处理。只有近期记录时，尝试「回补历史」，并查看<a href="#sync">平台支持范围</a>。在<a href="/records.html">「AC 记录」</a>切换「已 AC」和「未 AC」，可以分别查看两类题目。</p>
 </details>
 <details><summary>已经 AC 了，为什么 B50 仍是空的，或某道题没有上榜？</summary>
 <p>先确认是 Codeforces 题目，已经同步，并记录了有效用时。题目还需要 CF 官方难度；尚未评级时可以先记用时，公布评级并同步后才参与计分。辅助解题、未完成、已作废的记录不计分。有分也不一定上榜：旧题取前 35 道，新题取前 15 道，其他成绩在「全部成绩」查看。</p>
@@ -212,7 +220,7 @@
 <h2>洛谷：填 UID 后，还要设置登录</h2>
 <p>数字 UID 用来找到账号；你自己的 Cookie 用来读取提交。只填 UID 能绑定账号，但还不能同步记录。已有有效 Cookie 时，添加其他洛谷账号只填 UID 即可；所有关注的洛谷账号共用这一份配置，无需好友的 Cookie。</p>
 <p>「同步最新数据」默认读取最近 100 条提交，更早的记录请用「回补历史」。会保存题目、时间、判题结果等平台提供的字段，不读取源代码或逐测试点详情。私有、比赛隐藏或当前登录账号无权查看的记录可能读不到。</p>
-<a href="/?admin=1">前往账号管理</a> · <a href="#cookie">获取 Cookie</a>
+<a href="/records.html?admin=1">前往账号管理</a> · <a href="#cookie">获取 Cookie</a>
 </section>
 
 <section id="nowcoder">

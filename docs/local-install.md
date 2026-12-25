@@ -2,7 +2,7 @@
 
 ## 下载入口
 
-- [项目 v0.2.2 源码 ZIP](https://github.com/fbd777/Algorithm-DX/archive/refs/tags/v0.2.2.zip) · [版本发布记录](https://github.com/fbd777/Algorithm-DX/releases)
+- [项目 v0.3.0 源码 ZIP](https://github.com/fbd777/Algorithm-DX/archive/refs/tags/v0.3.0.zip) · [版本发布记录](https://github.com/fbd777/Algorithm-DX/releases)
 - [Node.js 官方下载](https://nodejs.org/en/download)：推荐选择 **24.x LTS 的最新补丁版本（24.22.1 或更新的 24.x 版本）**；Windows 通常选择 x64 MSI 安装程序。
 
 项目 ZIP 需要先解压，不是独立 EXE 安装包。

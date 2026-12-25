@@ -22,10 +22,10 @@ function difficultyOf(value) {
  */
 const PRACTICE_KIND_LABEL = { first: 'INDEPENDENT', repeat: 'REPLAY', assisted: 'ASSISTED', unknown: 'PRACTICE' };
 
-export function initDxTimer({ getUser, onComplete, onResultClose }) {
+export function initDxTimer({ getUser, onActiveRun, onResultClose }) {
   const $ = id => document.getElementById(id);
   let timer = null, user = null, clockOffset = 0, requestId = null, busy = false, polling = false, revision = 0;
-  let result = null, boardRefresh = Promise.resolve(), fastPollUntil = 0;
+  let result = null, fastPollUntil = 0;
   const dialog = document.createElement('dialog');
   dialog.className = 'dx-result';
   dialog.setAttribute('aria-labelledby', 'dxResultTitle');
@@ -167,11 +167,10 @@ export function initDxTimer({ getUser, onComplete, onResultClose }) {
   }
   dialog.addEventListener('close', async () => {
     if (dialog.dataset.preview === 'true') return;
-    if (user !== getUser() || timer?.status !== 'completed' || !(result?.comparison?.ratingDelta > 0)) return;
-    const closedUser = user, problemId = timer.problem_id;
+    if (user !== getUser() || timer?.status !== 'completed' || !result?.score || result.practiceKind === 'assisted') return;
+    const closedUser = user, problemId = timer.problem_id, seconds = result.seconds;
     try {
-      await boardRefresh;
-      if (closedUser === getUser()) await onResultClose?.({ userId: closedUser, problemId });
+      if (closedUser === getUser()) await onResultClose?.({ userId: closedUser, problemId, seconds });
     } catch (error) { console.warn('Unable to focus the B50 result', error); }
   });
   field('.dx-result-close').addEventListener('click',()=>dialog.close());
@@ -186,7 +185,7 @@ export function initDxTimer({ getUser, onComplete, onResultClose }) {
   }
   function render() {
     const running = timer?.status === 'running';
-    $('timerTitle').textContent=running?'专注解题中':'准备就绪，开始解题';
+    $('timerTitle').textContent=running?'专注解题中':'计时练习';
     $('timerForm').hidden = running;
     $('timerRunning').hidden = !running;
     $('timerStart').disabled = busy || getUser() == null;
@@ -209,6 +208,10 @@ export function initDxTimer({ getUser, onComplete, onResultClose }) {
   }
   async function receive(data, capturedUser) {
     if (capturedUser !== getUser()) return;
+    if (data.activeMode && new URLSearchParams(location.search).get('resultPreview') !== '1') {
+      onActiveRun();
+      return;
+    }
     const completed = timer?.status==='running' && data.timer?.id===timer.id && data.timer.status==='completed';
     user = capturedUser;
     timer = data.timer;
@@ -216,16 +219,16 @@ export function initDxTimer({ getUser, onComplete, onResultClose }) {
     clockOffset = data.serverNow-Date.now()/1000;
     if (timer?.status==='completed') {
       const seconds=timer.ended_at-timer.started_at;
-      $('timerStatus').textContent = `${timer.problem_id} 已 AC · 用时 ${Math.floor(seconds/60)} 分 ${seconds%60} 秒，已自动保存。${timer.practice_kind==='assisted'?'辅助解题保留在历史中，不计入 B50。':'可在全部成绩或练习历史中查看。'}`;
-    } else if (timer?.status==='cancelled') $('timerStatus').textContent='上次计时已取消，没有生成成绩。账号发生变化时计时也会自动取消。';
+      $('timerStatus').textContent = `${timer.problem_id} 已 AC · 用时 ${Math.floor(seconds/60)} 分 ${seconds%60} 秒，已自动保存。${timer.practice_kind==='assisted'?'辅助解题保留在历史中，不计入 B50。':''}`;
+    } else if (timer?.status==='cancelled') $('timerStatus').textContent='上次计时已取消。';
     else if (timer?.status==='expired') $('timerStatus').textContent='已检查同步数据，24 小时内未发现对应 AC，本次计时已结束，未生成成绩。';
     else $('timerStatus').textContent='';
     if (timer?.status === 'running') $('timerStatus').textContent = data.check?.running
       ? '正在检查公开提交，确认 AC 后自动结算…'
       : data.check?.error ? '公开提交检查失败：'+data.check.error
-      : '等待对应题目的 AC；每 15 秒自动检查公开提交。';
+      : '等待 AC，正在自动检查提交。';
     render();
-    if (completed) { boardRefresh = Promise.resolve().then(onComplete); showResult(); await boardRefresh; }
+    if (completed) showResult();
   }
   async function refresh() {
     const current=++revision;

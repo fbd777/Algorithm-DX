@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Algorithm DX · Rating 总览</title>
-<meta name="color-scheme" content="light dark">
-<script>/* 首屏前定好主题，避免先亮后暗 */(function(){try{var t=localStorage.getItem('mm-theme');if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.mmTheme=t;document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.dataset.mmTheme='light';}})();</script>
+<script>if (new URLSearchParams(location.search).get('resultPreview') === '1') location.replace('/dan.html?mode=timer&' + location.search.slice(1));</script>
+<meta name="color-scheme" content="dark light">
+<script src="/theme-init.js"></script>
 <link rel="icon" type="image/svg+xml" href="/algorithm-dx-icon.svg">
 <link rel="stylesheet" href="/vendor/maimai/fonts.css"><link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/ui.css">
@@ -16,62 +17,54 @@
 <header class="topbar site-header">
   <a class="brand" href="/">
     <span class="mark" aria-hidden="true"></span>
-    <div class="brand-text"><h1>Algorithm DX</h1><p>记录练习，查看进步</p></div>
+    <div class="brand-text"><h1>Algorithm DX</h1></div>
   </a>
   <nav class="nav" id="mmNav" aria-label="主导航">
-    <a class="btn btn-ghost" href="/">AC 记录</a>
-    <a class="btn btn-ghost" href="/circle.html">题友圈</a>
-    <a class="btn btn-primary" href="/dx.html" aria-current="page">DX Rating</a>
-    <a class="btn btn-ghost" href="/dan.html">随机练习</a>
+    <a class="btn btn-ghost" href="/">主页</a>
+    <a class="btn btn-ghost" href="/dan.html">练习中心</a>
+    <a class="btn nav-group-start btn-ghost" href="/records.html">AC 记录</a>
     <a class="btn btn-ghost" href="/stats.html">练习数据</a>
-    <a class="btn btn-ghost" href="/?admin=1">账号管理</a>
+    <a class="btn btn-primary" href="/dx.html" aria-current="page">DX Rating</a>
+    <a class="btn nav-group-start btn-ghost" href="/circle.html">题友圈</a>
+    <a class="btn nav-group-start btn-ghost" href="/records.html?admin=1">账号管理</a>
     <a class="btn btn-ghost" href="/help.html">使用指南</a>
   </nav>
-  <button class="mm-theme-btn" id="mmThemeBtn" type="button" role="switch" aria-checked="false" aria-label="深色模式" title="切换到深色模式"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="mm-theme-btn__moon" d="M20.2 14.6A8.7 8.7 0 0 1 9.4 3.8a8.7 8.7 0 1 0 10.8 10.8Z"/><circle class="mm-theme-btn__sun" cx="12" cy="12" r="4.7"/></svg></button>
+  <button class="mm-theme-btn" id="mmThemeBtn" type="button" role="switch" aria-checked="true" aria-label="深色模式" title="切换到浅色模式"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="mm-theme-btn__moon" d="M20.2 14.6A8.7 8.7 0 0 1 9.4 3.8a8.7 8.7 0 1 0 10.8 10.8Z"/><circle class="mm-theme-btn__sun" cx="12" cy="12" r="4.7"/></svg></button>
   <button class="mm-menu-btn" id="mmMenuBtn" type="button" aria-expanded="false" aria-controls="mmNav" aria-label="打开菜单">
     <span></span><span></span>
   </button>
 </header>
 <div class="app app-wide">
 
-  <div class="page-toolbar" role="group" aria-label="页面操作">
-<select id="userSelect" class="select" aria-label="选择用户"></select>
+  <div class="dx-controls">
+    <nav class="dx-pages" aria-label="练习与成绩">
+      <a id="boardPageLink" class="btn btn-primary" href="/dx.html" aria-current="page">Rating 总览</a>
+      <a id="practicePageLink" class="btn btn-ghost" href="/dx.html?view=practice">用时补录</a>
+      <a id="historyPageLink" class="btn btn-ghost" href="/dx.html?view=history">练习历史</a>
+      <a id="recordedPageLink" class="btn btn-ghost" href="/dx.html?view=recorded">全部成绩</a>
+    </nav>
+    <select id="userSelect" class="select" aria-label="选择用户"></select>
+    <div class="page-toolbar" role="group" aria-label="页面操作">
+      <button id="practiceBtn" class="btn btn-primary" type="button">手动添加做题记录</button>
       <button id="syncBtn" class="btn btn-ghost" type="button" title="从 Codeforces 拉取最新提交，再重新读取本机数据">同步最新数据</button>
       <button id="rankTableBtn" class="btn btn-ghost" type="button" title="各难度拿到 S ~ SSS+ 分别要压到多少时间">参考表</button>
       <button id="saveB50Btn" class="btn btn-ghost" type="button" disabled>保存 B50 图片</button>
       <span id="saveB50Status" class="field-hint" role="status"></span>
-      <button id="practiceBtn" class="btn btn-primary" type="button">手动添加做题记录</button>
-      <details class="dx-more"><summary class="btn btn-ghost">更多</summary><button id="mmMascotBtn" class="btn btn-ghost" type="button">结算角色设置</button><button id="backtestBtn" class="btn btn-ghost" type="button">本地回测 / 导出</button><a href="/help.html#validation">回测说明</a></details>
-  </div>
-
-  <nav class="dx-pages" aria-label="练习与成绩">
-    <a id="boardPageLink" class="btn btn-primary" href="/dx.html" aria-current="page">Rating 总览</a>
-    <a id="practicePageLink" class="btn btn-ghost" href="/dx.html?view=practice">用时补录</a>
-    <a id="historyPageLink" class="btn btn-ghost" href="/dx.html?view=history">练习历史</a>
-    <a id="recordedPageLink" class="btn btn-ghost" href="/dx.html?view=recorded">全部成绩</a>
-  </nav>
-  <div class="notice notice-ac" id="syncNotice" hidden></div>
-
-  <section class="dx-timer" aria-labelledby="timerTitle">
-    <div class="dx-timer-heading"><div><span class="dx-eyebrow">FOCUS SESSION</span><h2 id="timerTitle">准备就绪，开始解题</h2></div><span class="badge">自动识别 AC · 自动保存</span></div>
-    <form id="timerForm" class="dx-timer-form">
-      <label class="field"><span class="field-label">Codeforces 题号或链接</span><input id="timerProblem" class="input" required maxlength="300" placeholder="2259:A 或粘贴题目链接"></label>
-      <label class="field"><span class="field-label">本次练习</span><select id="timerKind" class="select"><option value="unknown">自动识别重做 / 其余未知</option><option value="first">首次独立解题</option><option value="repeat">熟题重做</option><option value="assisted">使用提示、题解或 AI</option></select></label>
-      <button id="timerStart" class="btn btn-primary" type="submit">开始计时</button>
-    </form>
-    <div id="timerRunning" hidden>
-      <div class="dx-timer-live"><div><strong id="timerProblemLabel"></strong><p id="timerStarted" class="field-hint"></p></div><output id="timerClock" aria-label="本次已用时间">00:00:00</output><a id="timerProblemLink" class="btn btn-ghost" target="_blank" rel="noreferrer">打开题目 ↗</a></div>
-      <div class="form-actions"><button id="timerCheck" class="btn btn-primary" type="button">已提交，立即检查</button><button id="timerCancel" class="btn btn-ghost" type="button">取消计时（不保存）</button></div>
-      <p id="timerOverdue" class="field-hint" hidden>已超过 24 小时。下一次同步将检查此前的 AC；若没有有效 AC，则结束本次计时。也可以取消后手动记录。</p>
+      <details class="dx-more">
+        <summary class="btn btn-ghost">更多</summary>
+        <div class="dx-more-menu">
+          <button id="mmMascotBtn" type="button">结算角色设置</button>
+          <button id="backtestBtn" type="button">本地回测 / 导出</button>
+          <a href="/help.html#validation">回测说明</a>
+        </div>
+      </details>
     </div>
-    <p id="timerStatus" class="field-hint" role="status"></p>
-    <button id="timerResultOpen" class="btn btn-ghost" type="button" hidden>查看本次结算 ↗</button>
-    <details class="dx-timer-help"><summary>计时与自动保存说明</summary><p>先打开题目和 IDE，再点击开始；题目无需已有提交。服务运行期间每约 30 秒同步当前计时账号，发现开始后的对应 AC，按平台提交时间停止，爬取延迟不计入用时。请保持电脑时间准确。</p><p>刷新或关闭页面不会丢失计时；请保持本机服务运行。服务停机或网络中断时不能爬取，恢复后重新核对。最长记录 24 小时；取消不生成成绩。辅助解题只进入历史。数据保存在本机，不会向其他服务上传。</p></details>
-  </section>
+  </div>
+  <div class="notice notice-ac" id="syncNotice" hidden></div>
 
   <main id="boardPage">
 
-  <div class="dx-page-intro"><h2>B50 成绩总览</h2><p>把 Codeforces 练习用时换算为单题得分，取旧题前 35 道与新题前 15 道，组成你的 B50。</p></div>
+  <div class="dx-page-intro"><h2>B50 成绩总览</h2></div>
 
   <div class="notice notice-warn" id="releaseNotice" hidden></div>
 
@@ -97,7 +90,6 @@
   <main id="practicePage" hidden>
   <div class="dx-page-intro">
     <h2 id="practicePageTitle">用时补录</h2>
-    <p id="practicePageDescription">只在记得实际用时时补录，不必补齐刷题历史。不记得用时可以不再提醒；从下一次练习开始使用计时器即可。</p>
   </div>
   <div class="practice-tools">
     <label class="field"><span class="field-label">搜索题号或题名</span><input id="practiceSearch" class="input" type="search" maxlength="120" placeholder="例如 2266:A 或题目名称"></label>
@@ -110,7 +102,6 @@
   <p id="practiceLoadStatus" role="status" class="field-hint"></p>
   <div class="practice-columns dx-practice-panels"><div class="practice-column" id="pendingPanel">
   <label class="field"><span class="field-label">查看范围</span><select id="pendingScope" class="select"><option value="recent">近期练习（最近 7 天）</option><option value="historical">历史未计时（不提醒）</option><option value="dismissed">已设为不再提醒</option></select></label>
-  <p class="field-hint">历史题目不会计入总览提醒。不再提醒仅隐藏提示，不删除 AC 或已有成绩；这里仍可填写用时。恢复提醒时，超过 7 天的题会回到历史清单。</p>
   <p id="pendingActionStatus" class="field-hint" role="status"></p>
   <section class="section" id="pendingSection" hidden>
     <div class="section-head">
@@ -118,18 +109,15 @@
         <span class="caret" aria-hidden="true">▾</span>
         可补录题目<span class="section-count" id="pendingCount"></span>
       </button>
-      <span class="section-hint">最近完成的题目排在前面</span>
     </div>
     <div class="dx-pending" id="pendingList"></div>
     <div class="dx-pagination"><button id="pendingPrev" class="btn btn-ghost" type="button">上一页</button><span id="pendingPagination" role="status"></span><button id="pendingNext" class="btn btn-ghost" type="button">下一页</button></div>
-    <p class="section-hint">填写实际用时；辅助解题请选择对应练习类型。</p>
   </section>
 
   <p id="pendingEmpty" class="section-hint" hidden>暂时没有待填写的已 AC 题目。新做完题后可同步最新数据；重做或未完成的题可点「记录练习」。</p>
   </div><div class="practice-column" id="historyPanel" hidden>
   <section class="section" id="practiceSection" hidden>
     <div class="section-head"><h2>历史记录 <span id="practiceCount" class="section-count"></span></h2></div>
-    <p class="section-hint">保留每次练习。作废的记录不再计分。</p>
     <div class="dx-pending" id="practiceList"></div>
     <div class="form-actions">
       <button id="practicePrev" class="btn btn-ghost" type="button">上一页</button>
@@ -167,12 +155,10 @@
     <button id="recordsReset" class="btn btn-ghost" type="reset">重置筛选</button>
     <button id="recordsExport" class="btn btn-ghost" type="button">导出筛选结果 CSV</button>
   </div>
-  <p class="field-hint">筛选可叠加；填写数值范围时，尚无该数值的题目会被排除。统计卡片显示全部成绩，列表显示当前筛选结果。</p>
   </form>
   <p id="recordedEmpty" class="field-hint" role="status" hidden>没有匹配的成绩，试试其他关键词或状态。</p>
   <section class="section" id="recordedSection" hidden>
     <div class="section-head"><h3>题目成绩 <span id="recordedCount" class="section-count"></span></h3></div>
-    <p class="section-hint">每题最佳有效成绩。</p>
     <div class="dx-library-grid" id="recordedList"></div>
     <div class="dx-pagination"><button id="recordsPrev" class="btn btn-ghost" type="button">上一页</button><span id="recordsPagination" role="status"></span><button id="recordsNext" class="btn btn-ghost" type="button">下一页</button></div>
   </section>

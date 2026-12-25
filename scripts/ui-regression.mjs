@@ -13,7 +13,7 @@ import {openDatabase,Repository} from '../src/db/database.ts';
 import {handleApi} from '../src/server/api.ts';
 import {PROBLEM_RATINGS_CACHE_KEY} from '../src/fetchers/codeforces-sync.ts';
 import {submission} from '../src/fetchers/common.ts';
-import {reconcileTimers} from '../src/dx/timer.ts';
+import {reconcileTimers,startTimer} from '../src/dx/timer.ts';
 const shots='output/ui-regression'; mkdirSync(shots,{recursive:true});
 const db=openDatabase(':memory:'),repo=new Repository(db),user=repo.createUser('演示玩家',true),account=repo.addAccount(user,'codeforces','DemoPlayer');
 repo.set(PROBLEM_RATINGS_CACHE_KEY,Array.from({length:20},(_,i)=>({contestId:i+1,index:'A',rating:1000,tags:['math']})),3600);
@@ -29,6 +29,7 @@ res.setHeader('Content-Type','application/json; charset=utf-8');
 if(url.pathname==='/api/sync/status'){res.end(JSON.stringify({revision:1,nextAutoAt:Date.now()+600000}));return;}
 let raw='';for await(const chunk of req)raw+=chunk;
 requests.push({path:url.pathname,search:url.search,at:Date.now()});
+if(url.pathname==='/api/updates'){res.end(JSON.stringify({status:'update',latest:'0.10.0',url:'https://github.com/fbd777/Algorithm-DX/releases/tag/v0.10.0'}));return;}
 const result=await handleApi(ctx,{method:req.method,pathname:url.pathname,params:url.searchParams,body:raw?JSON.parse(raw):undefined});res.statusCode=result.status;res.end(JSON.stringify(result.body));return;
 }
 if(url.pathname==='/favicon.ico'){res.statusCode=204;res.end();return;}
@@ -47,20 +48,90 @@ const evaluate=async expression=>{const r=await cdp.call('Runtime.evaluate',{exp
 const waitFor=async expression=>{for(let i=0;i<60;i++){if(await evaluate(expression))return;await sleep(100);}throw Error('Timeout '+expression);};
 const shot=async name=>{await sleep(name==='challenge-recovery'?120:400);const selector=name==='challenge-stage-result'?'.dx-result[open]':name==='challenge-final-result'?'.dan-result[open]':null;const clip=selector?await evaluate(`(()=>{const r=document.querySelector('${selector}').getBoundingClientRect();return {x:r.x+scrollX,y:r.y+scrollY,width:r.width,height:r.height,scale:1};})()`):null;const r=await cdp.call('Page.captureScreenshot',{format:'png',captureBeyondViewport:!!clip,...(clip?{clip}:{})},sessionId);writeFileSync(shots+'/'+name+'.png',Buffer.from(r.data,'base64'));};
 await cdp.call('Emulation.setDeviceMetricsOverride',{width:1280,height:960,deviceScaleFactor:1,mobile:false},sessionId);
-await cdp.call('Page.navigate',{url:origin+'/dan.html'},sessionId);
-await waitFor("document.querySelectorAll('#challengeTiers button').length===4");
+// A clean profile should start dark even on a light desktop.
+await cdp.call('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'}]},sessionId);
+await cdp.call('Page.navigate',{url:origin+'/'},sessionId);
+await waitFor("document.getElementById('nickname')?.textContent==='DemoPlayer'");
+assert.equal(await evaluate("matchMedia('(prefers-color-scheme: light)').matches"),true);
+assert.equal(await evaluate("document.documentElement.dataset.mmTheme"),'dark');
+assert.equal(await evaluate("document.querySelector('#mmThemeBtn').getAttribute('aria-checked')"),'true');
+assert.ok(await evaluate("document.querySelector('.mm-bg-frame').src.endsWith('?night=1')"));
+assert.equal(requests.some(r=>r.path==='/api/updates'),false);
+for (const width of [1001,1024,1152,1280,1366,1920]) {
+  await cdp.call('Emulation.setDeviceMetricsOverride',{width,height:768,deviceScaleFactor:1,mobile:false},sessionId);
+  await sleep(70);
+  const bounds=await evaluate(`(()=>{const box=s=>document.querySelector(s).getBoundingClientRect();return {edge:box('#mmThemeBtn').right,nav:box('.site-header').right,brand:box('.brand h1').height,entries:box('.home-options').bottom}})()`);
+  assert.ok(bounds.edge<=bounds.nav && bounds.brand<50 && bounds.entries<=768,'homepage '+width+' '+JSON.stringify(bounds));
+}
+await cdp.call('Emulation.setDeviceMetricsOverride',{width:1280,height:860,deviceScaleFactor:1,mobile:false},sessionId);
+await evaluate("document.querySelector('#checkUpdates').click()");
+await waitFor("document.querySelector('#updateText').textContent.includes('v0.10.0')");
+await shot('home-update');
+await evaluate("document.querySelector('#mmThemeBtn').click()");
+await cdp.call('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]},sessionId);
+await cdp.call('Page.navigate',{url:origin+'/?admin=1'},sessionId);
+await waitFor("location.pathname==='/records.html' && document.body.classList.contains('account-page')");
+assert.equal(await evaluate("document.querySelector('#mmNav [aria-current=page]').textContent"),'账号管理');
+assert.equal(await evaluate("document.documentElement.dataset.mmTheme"),'light');
+await evaluate("document.querySelector('#mmThemeBtn').click()");
+await cdp.call('Emulation.setEmulatedMedia',{features:[]},sessionId);
+await cdp.call('Page.navigate',{url:origin+'/'},sessionId);
+await waitFor("document.querySelector('#quickStart') && !document.querySelector('#quickStart').hidden && document.querySelector('#nickname')?.textContent==='DemoPlayer'");
+await evaluate("document.querySelector('#quickProblem').value='2259:A';document.querySelector('#quickStart').requestSubmit()");
+await waitFor("document.querySelector('#timerProblem')?.value==='2259:A'");
+await shot('practice-timer');
+assert.equal(await evaluate("document.querySelector('#timerPanel').hidden"),false);
+assert.equal(db.prepare("SELECT COUNT(*) n FROM practice_timers").get().n,0);
+await evaluate("document.querySelector('#timerStart').click()");
+await waitFor("document.querySelector('#timerRunning')?.hidden===false");
+await cdp.call('Page.navigate',{url:origin+'/'},sessionId);
+await waitFor("document.querySelector('#resume')?.textContent.includes('继续计时')");
+await shot('home-running');
+await evaluate("document.querySelector('#resume').click()");
+await waitFor("document.querySelector('#timerRunning')?.hidden===false");
+await evaluate("window.confirm=()=>true;document.getElementById('timerCancel').click()");
+await waitFor("document.querySelector('#timerRunning')?.hidden===true");
+// Keep this cancelled timer older than the simulated, backdated challenge stages below.
+db.prepare("UPDATE practice_timers SET started_at=started_at-86400 WHERE status='cancelled'").run();
+await cdp.call('Page.navigate',{url:origin+'/dan.html?mode=single'},sessionId);
+await waitFor("document.querySelector('#singleTiers button')?.offsetWidth>0");
 await shot('random-practice-preview');
+await cdp.call('Page.navigate',{url:origin+'/dan.html?mode=daily'},sessionId);
+await waitFor("document.querySelector('#dailyStart')?.offsetWidth>0");
+await shot('daily-practice');
+await cdp.call('Emulation.setDeviceMetricsOverride',{width:1280,height:960,deviceScaleFactor:1,mobile:false},sessionId);
+await cdp.call('Page.navigate',{url:origin+'/dan.html?mode=challenge'},sessionId);
+await waitFor("document.querySelectorAll('#challengeTiers button').length===4");
+await shot('challenge-practice');
 await evaluate("document.querySelector('#challengeTiers button').click()");await waitFor("!!document.querySelector('#active .dan-stage button')");
 await evaluate("document.querySelector('#active .dan-stage button').click()");await waitFor("!!document.querySelector('.dan-clock[data-started]')");
 assert.equal(await evaluate('location.pathname'),'/dan.html');
 assert.equal(await evaluate("document.querySelector('#active .dan-stage a').target"),'_blank');
 const timer=db.prepare("SELECT * FROM practice_timers WHERE status='running'").get();assert.ok(timer);
+await cdp.call('Page.navigate',{url:origin+'/'},sessionId);
+await waitFor("document.querySelector('#actionTitle')?.textContent.includes('四题挑战')");
+assert.equal(await evaluate("document.querySelector('#resume').getAttribute('href')"),'/dan.html?mode=challenge');
+await cdp.call('Page.navigate',{url:origin+'/dan.html?mode=timer'},sessionId);
+await waitFor("document.querySelector('.dan-clock[data-started]') && document.querySelector('#timerPanel').hidden");
 const now=Math.floor(Date.now()/1000);db.prepare('UPDATE practice_timers SET started_at=? WHERE id=?').run(now-1200,timer.id);db.prepare('UPDATE dan_stages SET claimed_at=? WHERE timer_id=?').run(now-1200,timer.id);
 repo.saveSubmissions(account,[submission('codeforces',{submission_id:'ui-wa',problem_id:timer.problem_id,problem_title:'A fresh start',status:'WA',difficulty:1000,submitted_at:now-900}),submission('codeforces',{submission_id:'ui-ac',problem_id:timer.problem_id,problem_title:'A fresh start',status:'AC',difficulty:1000,submitted_at:now})]);reconcileTimers(db,account,now);
 await cdp.call('Page.navigate',{url:origin+'/dan.html'},sessionId);await waitFor("!!document.querySelector('.dx-result[open]')");
 assert.match(await evaluate("document.querySelector('.dx-result-time strong').textContent"),/00:20:00/);
 await waitFor("document.querySelector('.dx-result-mascot-img').complete && document.querySelector('.dx-result-mascot-img').naturalWidth>0");
 assert.equal(await evaluate("document.querySelector('.dx-result-mascot-img').dataset.character"),'derakkuma');
+for (const [width,height] of [[1920,945],[1536,730],[1366,625],[1280,540]]) {
+  await cdp.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false},sessionId);
+  await sleep(250);
+  const geometry=await evaluate(`(()=>{const d=document.querySelector('.dx-result[open]'),r=d.getBoundingClientRect(),b=d.querySelector('.dx-result-next').getBoundingClientRect();return {top:r.top,bottom:r.bottom,scroll:d.scrollHeight,client:d.clientHeight,buttonBottom:b.bottom,buttonTop:b.top,overflow:getComputedStyle(d).overflowY};})()`);
+  assert.ok(geometry.top>=0&&geometry.bottom<=height,JSON.stringify(geometry));
+  assert.ok(geometry.scroll<=geometry.client+1,JSON.stringify(geometry));
+  assert.ok(geometry.buttonTop>=geometry.top&&geometry.buttonBottom<=geometry.bottom,JSON.stringify(geometry));
+  assert.equal(geometry.overflow,'hidden');
+  assert.equal(await evaluate("getComputedStyle(document.documentElement).overflowY"),'hidden');
+  if(height===625)await shot('settlement-fit-desktop');
+}
+await cdp.call('Emulation.setDeviceMetricsOverride',{width:1280,height:960,deviceScaleFactor:1,mobile:false},sessionId);
+await sleep(250);
 await shot('challenge-stage-result');
 await evaluate("document.querySelector('.dx-result[open] .dx-result-next').click()");
 assert.equal(db.prepare("SELECT count(*) AS n FROM practice_timers WHERE status='running'").get().n,0);
@@ -80,14 +151,24 @@ await waitFor("!!document.querySelector('.dx-player-card img') && document.query
 assert.equal(await evaluate("document.querySelector('#yearSelect')"),null);
 assert.ok(await evaluate("document.querySelector('#footInfo').textContent.startsWith('"+new Date().getFullYear()+" 年')"));
 assert.equal(await evaluate("[...document.querySelectorAll('.dx-pages a')].some(a=>new URL(a.href).searchParams.has('year'))"),false);
-await evaluate("document.querySelector('.dx-more').open=true;document.querySelector('#backtestBtn').click()");
+const toolbarHeight=await evaluate("document.querySelector('.dx-controls').offsetHeight");
+await evaluate("document.querySelector('.dx-more summary').click()");
+assert.equal(await evaluate("document.querySelector('.dx-controls').offsetHeight"),toolbarHeight);
+assert.ok(await evaluate("(()=>{const menu=document.querySelector('.dx-more-menu').getBoundingClientRect();return menu.right<=innerWidth&&menu.left>=0&&menu.top>document.querySelector('.dx-more summary').getBoundingClientRect().bottom})()"));
+await shot('dx-more');
+await evaluate("document.querySelector('.dx-more summary').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+assert.ok(await evaluate("!document.querySelector('.dx-more').open"));
+await evaluate("document.querySelector('.dx-more summary').click();document.querySelector('body').click()");
+assert.ok(await evaluate("!document.querySelector('.dx-more').open"));
+await evaluate("document.querySelector('.dx-more summary').click();document.querySelector('#backtestBtn').click()");
+assert.ok(await evaluate("!document.querySelector('.dx-more').open"));
 await waitFor("!document.querySelector('#backtestDownload').disabled");
 assert.ok(await evaluate("document.querySelector('#backtestBody').textContent.includes('"+new Date().getFullYear()+" 年出题分区')"));
 assert.ok(requests.some(r=>r.path==='/api/dx/backtest'));
 for(const request of requests.filter(r=>r.path==='/api/dx'||r.path==='/api/dx/backtest'))assert.equal(new URLSearchParams(request.search).has('year'),false);
 await evaluate("document.querySelector('#backtestClose').click();document.querySelector('.dx-more').open=false");
 await shot('system-year-b50');
-await cdp.call('Page.navigate',{url:origin+'/help.html'},sessionId);await waitFor("document.querySelector('#identity') && document.querySelector('.mm-theme-btn')");await shot('guide-022');
+await cdp.call('Page.navigate',{url:origin+'/help.html'},sessionId);await waitFor("document.querySelector('#identity') && document.querySelector('.mm-theme-btn')");await shot('guide');
 
 // Complete the round after exhausting the bank on stage 2.
 for(let i=2;i<=4;i++){
@@ -107,12 +188,18 @@ await shot('challenge-final-result');
 const live = await handleApi(ctx,{method:'GET',pathname:'/api/dx/timer',params:new URLSearchParams({user:String(user),tz:'480'})});
 const expected=live.body.result.score.achievementShown.toFixed(4)+'%', expectedRank=live.body.result.score.rank;
 for(const preview of [false,true]) {
-  await cdp.call('Page.navigate',{url:origin+'/dx.html?achievement=88&rank=A'+(preview?'&resultPreview=1':'')},sessionId);
-  await waitFor("!document.querySelector('#timerResultOpen').hidden");
+  await cdp.call('Page.navigate',{url:origin+'/dan.html?mode=timer&achievement=88&rank=A'+(preview?'&resultPreview=1':'')},sessionId);
+  await waitFor("document.querySelector('#timerResultOpen')?.hidden===false");
   if(preview) {
     await waitFor("document.querySelector('.dx-result[open][data-preview=true]')");
     assert.equal(await evaluate("document.querySelector('.dx-result-achievement-value .mm-number').getAttribute('aria-label')"),'88.0000%');
-    await evaluate("document.querySelector('.dx-result-close').click()");
+    // Let the preview's queued close event finish before reopening the real result.
+    await evaluate(`new Promise(resolve=>{
+      const dialog=document.querySelector('.dx-result[open]');
+      dialog.addEventListener('close',()=>resolve(true),{once:true});
+      dialog.querySelector('.dx-result-close').click();
+    })`);
+    await cdp.call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]},sessionId);
   }
   await evaluate("document.querySelector('#timerResultOpen').click()");
   await waitFor("document.querySelector('.dx-result[open][data-preview=false]')");
@@ -124,13 +211,31 @@ for(const preview of [false,true]) {
   assert.equal(await evaluate("document.querySelector('.dx-result-mascot-img').dataset.character"),'derakkuma');
   await shot(preview?'preview-restores-real-result':'ordinary-result');
 }
-await cdp.call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]},sessionId);
-await evaluate("document.querySelector('.dx-result-close').click();document.querySelector('#timerResultOpen').click()");
 assert.equal(await evaluate("document.querySelector('.dx-result-bg').getAttribute('src')"),null);
 await cdp.call('Emulation.setEmulatedMedia',{features:[]},sessionId);
 
+// Faster capped repeats still occupy the B50 slot at the same total.
+const finishedAt=Math.floor(Date.now()/1000);
+for (const [index,seconds] of [10,5].entries()) {
+  const end=finishedAt-(1-index)*20;
+  startTimer(db,{userId:user,problemId:'2305:A',practiceKind:index?'repeat':'first',requestId:'ui-capped-'+index}, end-seconds);
+  repo.saveSubmissions(account,[submission('codeforces',{submission_id:'cap-'+index,problem_id:'2305:A',problem_title:'Capped repeat',status:'AC',difficulty:1600,submitted_at:end})]);
+  reconcileTimers(db,account,end);
+}
+const capped=await handleApi(ctx,{method:'GET',pathname:'/api/dx/timer',params:new URLSearchParams({user:String(user)})});
+assert.equal(capped.body.result.comparison.ratingDelta,0);
+assert.equal(capped.body.result.seconds,5);
+await cdp.call('Page.navigate',{url:origin+'/dan.html?mode=timer'},sessionId);
+await waitFor("document.querySelector('#timerStatus')?.textContent.startsWith('2305:A')");
+await evaluate("document.querySelector('#timerResultOpen').click();document.querySelector('.dx-result-next').click()");
+await waitFor("document.querySelector('.dx-b50-arrival')?.dataset.problemId==='2305:A'").catch(async error=>{
+  console.error(await evaluate("({url:location.href, status:document.getElementById('timerStatus')?.textContent, cards:[...document.querySelectorAll('.dx-b50-card')].map(n=>n.dataset.problemId)})"));
+  throw error;
+});
+repo.saveSubmissions(account,[submission('codeforces',{submission_id:'unrated',problem_id:'2305:B',problem_title:'Unrated contest task',status:'AC',submitted_at:finishedAt})]);
+
 // All desktop pages share the theme. The guide keeps its new content and tables.
-for(const page of ['/','/circle.html','/stats.html','/help.html','/dx.html','/dan.html']) {
+for(const page of ['/','/records.html','/circle.html','/stats.html','/help.html','/dx.html','/dan.html']) {
   await cdp.call('Page.navigate',{url:origin+page},sessionId);
   await waitFor("document.readyState==='complete' && !!document.getElementById('mmThemeBtn')");
   assert.equal(await evaluate('location.pathname'),page,'navigated to the requested page');
@@ -139,16 +244,61 @@ for(const page of ['/','/circle.html','/stats.html','/help.html','/dx.html','/da
     assert.equal(await evaluate('document.documentElement.dataset.mmTheme'),theme);
     assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth'),false,page+' horizontal overflow');
     assert.equal(await evaluate("document.querySelectorAll('.site-header nav a[href=\"/dan.html\"]').length"),1);
+    if(page==='/') {
+      await waitFor("document.querySelector('#version')?.textContent.startsWith('v') && document.querySelector('#week').children.length===7");
+      await shot('home-'+theme);
+    }
+    if(page==='/circle.html') {
+      await waitFor("document.querySelector('.circle-name')?.textContent.includes('（我）')");
+      await shot('circle-'+theme);
+    }
+    if(page==='/stats.html') {
+      await waitFor("document.querySelectorAll('.heat-grid button').length===365 && !document.getElementById('saveStatsImage').disabled");
+      assert.ok(await evaluate("['.heat-scroll','.heat-grid','.heat-months'].every(s=>{const n=document.querySelector(s);return n.scrollWidth<=n.clientWidth+1})"));
+      assert.equal(await evaluate("document.querySelector('.stat-canvas').getContext('2d').getImageData(0,0,1,1).data[3]"),0);
+      assert.equal(await evaluate("document.querySelectorAll('.stats-filters .analytics-note, #heatmapHost p, .today-panel p, .today-panel small, .analytics-chart p, .stats-status:not(:empty)').length"),0);
+      assert.equal(await evaluate("document.querySelector('.heat-detail span').textContent"),'');
+      assert.equal(await evaluate("document.querySelectorAll('.today-metrics strong').length"),4);
+      assert.equal(await evaluate("new Set([...document.querySelectorAll('.analytics-metrics strong')].map(n=>n.offsetTop)).size"),1);
+      await shot('stats-'+theme);
+      await evaluate("document.querySelector('#todayHost').scrollIntoView({block:'start'})");
+      await shot('stats-today-'+theme);
+      await evaluate("scrollTo(0,0)");
+      await cdp.call('Browser.setDownloadBehavior',{behavior:'deny'});
+      await evaluate("document.getElementById('saveStatsImage').click()");
+      await waitFor("document.querySelector('.image-export-preview img')?.naturalWidth>0");
+      assert.equal(await evaluate("document.querySelector('.image-export-preview p')"), null);
+      await shot('stats-export-'+theme);
+      await evaluate("document.querySelector('.image-export-preview').close()");
+      await evaluate("document.querySelector('#analytics .analytics-chart').scrollIntoView({block:'center'})");
+      await shot('charts-'+theme);
+      await evaluate("scrollTo(0,0)");
+    }
     if(page==='/help.html') {
       assert.equal(await evaluate("document.querySelectorAll('.help-platforms tbody tr').length"),7);
       assert.ok(await evaluate("document.querySelector('#dan').textContent.includes('第四题')"));
       await shot('guide-'+theme);
     }
     if(page==='/dx.html') {
+      assert.equal(await evaluate("document.querySelector('#timerForm')"), null);
       assert.ok(await evaluate("(()=>{const c=document.querySelector('.dx-player-card').getBoundingClientRect(),r=document.querySelector('.dx-player-card .dx-result-total').getBoundingClientRect();return r.top>=c.top-1&&r.bottom<=c.bottom+1;})()"),'rating frame stays inside player identity');
       await evaluate("document.querySelector('#dxSummary').scrollIntoView({block:'center'})");await shot('player-'+theme);}
   }
 }
+
+await cdp.call('Page.navigate',{url:origin+'/stats.html'},sessionId);
+await waitFor("document.querySelector('.heat-grid button:last-child')");
+await evaluate("document.querySelector('.heat-grid button:last-child').click()");
+assert.ok(await evaluate("!document.querySelector('.heat-detail a').hidden"));
+await evaluate("document.querySelector('.heat-detail a').click()");
+await waitFor("document.querySelector('#recordDate')?.value && document.querySelector('#acCards').textContent.includes('暂无难度评级')").catch(async error=>{
+  console.error(await evaluate("({url:location.href, text:document.body.innerText.slice(0,850)})"),requests.slice(-6),errors.slice(-1));
+  throw error;
+});
+await evaluate("document.querySelector('#filters').scrollIntoView()");
+await shot('ac-by-date');
+await evaluate("document.getElementById('resetFilters').click()");
+assert.equal(await evaluate("document.getElementById('recordDate').value"),'');
 
 // A fully successful round ends on the fourth AC without a reward or transition.
 const started=await handleApi(ctx,{method:'POST',pathname:'/api/dan/start',params:new URLSearchParams(),body:{userId:user,kind:'challenge',tier:'beginner',tz:480}});
@@ -195,6 +345,7 @@ await evaluate("document.querySelector('#practiceKind').value='assisted';documen
 await waitFor("document.querySelector('#timeModal').hidden");
 const corrected=db.prepare('SELECT seconds,practice_kind FROM practice_attempts WHERE id=?').get(longId);
 assert.equal(corrected.seconds,90000);assert.equal(corrected.practice_kind,'assisted');
+await waitFor("!document.querySelector('#timeSubmit').disabled");
 await evaluate("document.querySelector('#practiceBtn').click()");
 assert.equal(await evaluate("document.querySelector('#timeHours').max"),'24');
 await evaluate("document.querySelector('#practiceProblem').value='manual-preview';document.querySelector('#timeHours').value='24';document.querySelector('#timeMinutes').value='1';document.querySelector('#timeSubmit').click()");
@@ -202,5 +353,5 @@ await waitFor("document.querySelector('#timeStatus').textContent.includes('不�
 assert.equal(db.prepare("SELECT count(*) n FROM practice_attempts WHERE problem_id='manual-preview'").get().n,0);
 assert.equal(errors.length,0,JSON.stringify(errors));
 assert.equal(missingAssets.length,0,'Missing local assets: '+JSON.stringify([...new Set(missingAssets)]));
-console.log('PASS: real APIs and desktop browser; independent timing, pause/recovery/new tab, failure propagation, retained scores, avatar, real-score isolation, accessible sprites, reduced motion, all-page themes, guide and overnight record editing.');
+console.log('PASS: homepage, update prompt, legacy admin link, practice center, real APIs and desktop browser; independent timing, pause/recovery/new tab, failure propagation, retained scores, avatar, real-score isolation, accessible sprites, reduced motion, all-page themes, guide and overnight record editing.');
 }finally{cdp?.close();child.kill();server.close();db.close();}

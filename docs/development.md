@@ -46,7 +46,8 @@ src/
     sync-job.ts             面板触发的后台同步任务（同一时刻只跑一个，撞车时可跟随）
     server.ts               只绑定回环的静态资源与 JSON 服务，写请求校验同源
 public/
-  index.html                 面板骨架（含账号管理区）
+  index.html / home.js       主页、练习入口与版本检查
+  records.html               AC 记录与账号管理
   app.js                     Feed 渲染、筛选器、折叠、账号管理与同步进度
   dx.html / dx.js            DX Rating 榜（b35 + b15），填写完成用时
   styles.css / ui.css        重做前那一版的配色与组件样式，现在是皮肤的浅色底子
@@ -128,6 +129,8 @@ Schema 以 `PRAGMA user_version` 标记，当前版本由 `src/db/database.ts` �
 
 | 端点 | 说明 |
 |---|---|
+| `GET /api/home` | 当前版本、个人信息与练习摘要，支持用 `tz` 指定时区偏移 |
+| `GET /api/updates` | 用户手动触发，查询 GitHub 最新正式版并返回版本比较结果与发布链接 |
 | `GET /api/meta` | 用户、账号、平台清单、同步状态与覆盖信息；`scope=me\|all` 决定总览数字只算自己还是包含全部关注的人（默认 `all`） |
 | `GET /api/stats` | 提交次数、尝试题数、去重 AC 题数、未 AC 题数、活跃天数，并按平台分解；另含 `contest_only`（被排除在题目口径外的洛谷比赛内编号）与 `partial_credit`（有部分分但未 AC 的提交数） |
 | `GET /api/feed` | 题目级聚合分页，已 AC 优先；平台可多选，另支持用户、状态、关键词筛选 |
@@ -187,8 +190,8 @@ Schema 以 `PRAGMA user_version` 标记，当前版本由 `src/db/database.ts` �
 数据为空，或某项账号「一条都没同步过」/「同步了但未回补完」时，面板会分成两种情况在顶部标注，都不会把空库或部分数据说成总练习量；读到夹具库时用红色提示这是假数据。
 
 
-## 0.2.2 界面回归
+## 0.3.0 界面回归
 
-运行 `npm test` 检查后端；Windows 安装 Edge 后运行 `npm run test:ui`。界面测试自建内存数据库和临时服务，覆盖计时暂停、加时后开题、耗尽后继承失败、第四题不加时、真实成绩与预览隔离、图片成绩读屏，以及各页明暗主题。截图写入 `output/ui-regression/`。
+运行 `npm test` 检查后端；Windows 安装 Edge 后运行 `npm run test:ui`。界面测试自建内存数据库和临时服务，覆盖主页与版本检查、练习中心、按日期查看 AC 记录、计时暂停、加时后开题、耗尽后继承失败、第四题不加时、真实成绩与预览隔离、图片成绩读屏，以及各页明暗主题。截图写入 `output/ui-regression/`。
 
 `scripts/dan-settlement-e2e.mjs` 是旧逐题限时规则的美术测量脚本，会修改指定数据库；仅用于专门的可丢弃夹具，不作为当前机制验收入口。

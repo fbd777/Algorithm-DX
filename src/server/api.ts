@@ -21,6 +21,7 @@ import { HttpClient } from '../fetchers/http.ts';
  */
 import type { DatabaseSync } from 'node:sqlite';
 import { getAnalytics } from './analytics.ts';
+import { checkForUpdates, version } from './updates.ts';
 import { getToday } from './today.ts';
 import { getCircle } from './circle.ts';
 import {
@@ -304,6 +305,40 @@ function credentials(envFile: string) {
   });
 }
 
+function runningTimer(db: DatabaseSync, user: number) {
+  return db.prepare("SELECT problem_id, started_at FROM practice_timers WHERE user_id=? AND status='running'").get(user);
+}
+
+function home(ctx: ApiContext, params: URLSearchParams): ApiResult {
+  const { db } = ctx;
+  const offset = clampInt(params.get('tz'), DEFAULT_TZ_OFFSET_MINUTES, -840, 840, 'tz');
+  const now = Math.floor(Date.now() / 1000);
+  const today = danDateKey(now, offset);
+  const self = db.prepare('SELECT id, name FROM users WHERE is_self=1 ORDER BY id LIMIT 1').get();
+  const base = { version, today, serverNow: now };
+  if (!self) return { status: 200, body: { ...base, player: null } };
+
+  const userId = Number(self.id);
+  const account = db.prepare("SELECT handle FROM accounts WHERE user_id=? AND platform='codeforces' AND is_archived=0").get(userId);
+  const handle = account ? String(account.handle) : null;
+  const filters: Filters = { userId, scope: 'me', platforms: [], status: 'all', q: null,
+    since: null, until: null, tzOffsetMinutes: offset };
+  const { days, summary } = getAnalytics(db, filters, now);
+  const daily = new Map(days.map(day => [day.date, day.solved]));
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const date = danDateKey(now - (6 - i) * 86400, offset);
+    return { date, solved: daily.get(date) ?? 0 };
+  });
+
+  // A drawn stage stays anonymous until the player starts it in the practice center.
+  const session = activeDanSession(db, userId);
+  const timer = session ? null : runningTimer(db, userId);
+  const active = session ? { mode: session.kind, stage: currentDanStage(db, session.id)?.stage_index }
+    : timer ? { mode: 'timer', problem: timer.problem_id, startedAt: timer.started_at } : null;
+  return { status: 200, body: { ...base, active, week, streak: summary.current, solved: summary.solved,
+    player: { id: userId, name: self.name, handle, rating: currentBoard(db, userId).board.rating } } };
+}
+
 function meta(ctx: ApiContext, params: URLSearchParams): ApiResult {
   // 总览里的「题目总数 / 平台分布」也要跟着范围走，否则会出现
   // 「提交流里没有这个人、总数却把他算进去了」。
@@ -524,6 +559,14 @@ function describe(f: Filters) {
 /* ---------- DX Rating ---------- */
 
 /** 本年度起点：**本地时区**的 1 月 1 日 0 点（UTC 秒）。跨年换季的边界按本地日历走。 */
+function currentBoard(db: DatabaseSync, userId: number) {
+  const entries = listDxEntries(db, userId, DX_PLATFORM);
+  const year = new Date().getFullYear();
+  const since = yearStartSeconds(year), until = yearStartSeconds(year + 1);
+  const eligible = entries.filter(e => e.releasedAt === null || e.releasedAt < until);
+  return { year, since, until, entries, board: buildBoard(eligible, since) };
+}
+
 function yearStartSeconds(year: number): number {
   return Math.floor(new Date(year, 0, 1, 0, 0, 0, 0).getTime() / 1000);
 }
@@ -541,13 +584,7 @@ function yearStartSeconds(year: number): number {
 function dx(ctx: ApiContext, params: URLSearchParams): ApiResult {
   const userId = parseIntOrNull(params.get('user'), 1, Number.MAX_SAFE_INTEGER, 'user');
   if (userId === null) throw new BadRequest('缺少 user 参数');
-  const year = new Date().getFullYear();
-  const since = yearStartSeconds(year);
-
-  const entries = listDxEntries(ctx.db, userId, DX_PLATFORM);
-  const until = yearStartSeconds(year + 1);
-  const eligible = entries.filter(e => e.releasedAt === null || e.releasedAt < until);
-  const board = buildBoard(eligible, since);
+  const { year, since, until, entries, board } = currentBoard(ctx.db, userId);
   const selected = new Set([...board.old, ...board.current].flatMap(s => s.entry ? [s.entry.problemId] : []));
   const recorded = entries.filter(e => e.recordedSeconds !== null).map(e => ({
     ...e,
@@ -728,11 +765,7 @@ function danTimerRequestId(sessionId: string, stageIndex: number): string {
  * 与 /api/dx 同一套分板规则（本年度出题的进 b15，其余进 b35，未出题日期按旧题）。
  */
 function danEquivalentRating(db: DatabaseSync, userId: number): number | null {
-  const entries = listDxEntries(db, userId, DX_PLATFORM);
-  const year = new Date().getFullYear();
-  const until = yearStartSeconds(year + 1);
-  const eligible = entries.filter((e) => e.releasedAt === null || e.releasedAt < until);
-  const board = buildBoard(eligible, yearStartSeconds(year));
+  const { board } = currentBoard(db, userId);
   const filled = board.oldCount + board.currentCount;
   if (!filled || !(board.rating > 0)) return null;
   return (board.rating / filled) * PROBLEM_RATING_DIVISOR;
@@ -789,6 +822,7 @@ function danOverview(ctx: ApiContext, userId: number, tzOffsetMinutes: number): 
       poolReady: pool !== null,
       poolSize: pool?.length ?? 0,
       daily: daily ? { dateKey, difficulty: daily.rating } : null,
+      timerRunning: !active && Boolean(runningTimer(ctx.db, userId)),
       active: active ? danSessionView(ctx.db, active) : null,
       history: danHistory(ctx.db, userId, 20),
     },
@@ -807,6 +841,10 @@ export async function handleApi(ctx: ApiContext, request: ApiRequest): Promise<A
           if (cursor && (!/^\d+:\d+$/.test(cursor) || cursor.split(':').some(v => !Number.isSafeInteger(Number(v))))) throw new BadRequest('无效的分页位置');
           return { status: 200, body: getCircle(ctx.db, parseFilters(params, ctx), cursor, params.get('archived') === '1') };
         }
+        case '/api/home':
+          return home(ctx, params);
+        case '/api/updates':
+          return { status: 200, body: await checkForUpdates() };
         case '/api/meta':
           return meta(ctx, params);
         case '/api/stats':
@@ -819,7 +857,7 @@ export async function handleApi(ctx: ApiContext, request: ApiRequest): Promise<A
           const user = parseIntOrNull(params.get('user'), 1, Number.MAX_SAFE_INTEGER, 'user');
           if (user === null) throw new BadRequest('缺少 user 参数');
           const state = timerState(ctx.db, user, clampInt(params.get('tz'), DEFAULT_TZ_OFFSET_MINUTES, -840, 840, 'tz'));
-          return { status: 200, body: { ...state, check: state.timer ? ctx.syncJobs.timerCheckState(state.timer.account_id) : null } };
+          return { status: 200, body: { ...state, activeMode: activeDanSession(ctx.db, user)?.kind, check: state.timer ? ctx.syncJobs.timerCheckState(state.timer.account_id) : null } };
         }
         case '/api/dx/attempts':
           return practiceHistory(ctx, params);
@@ -950,13 +988,17 @@ export async function handleApi(ctx: ApiContext, request: ApiRequest): Promise<A
         }
         case '/api/dx/timer/start': {
           const input = objectBody(body);
-          const timer = startTimer(ctx.openWrite(), { userId: positiveInt(input,'userId'), problemId: text(input,'problemId',300),
+          const db = ctx.openWrite(), userId = positiveInt(input, 'userId');
+          if (activeDanSession(db, userId)) throw new DanError('SESSION_ACTIVE', '请先完成或结束当前练习');
+          const timer = startTimer(db, { userId, problemId: text(input,'problemId',300),
             practiceKind: text(input,'practiceKind',20) as PracticeInput['practiceKind'], requestId: text(input,'requestId',100) });
           return { status: 200, body: { timer, serverNow: Math.floor(Date.now()/1000) } };
         }
         case '/api/dx/timer/cancel': {
           const input = objectBody(body);
-          return { status: 200, body: cancelTimer(ctx.openWrite(),positiveInt(input,'userId'),text(input,'id',100)) };
+          const userId = positiveInt(input, 'userId'), db = ctx.openWrite();
+          if (activeDanSession(db, userId)) throw new DanError('SESSION_ACTIVE', '请在练习中心结束当前练习');
+          return { status: 200, body: cancelTimer(db, userId, text(input,'id',100)) };
         }
         case '/api/dx/timer/check': {
           const input = objectBody(body);
@@ -1025,6 +1067,7 @@ export async function handleApi(ctx: ApiContext, request: ApiRequest): Promise<A
           // Fetch before opening a transaction; creation and drawing must commit together.
           pool ??= await danPool(db);
           const band = kind === 'daily' ? dailyBand(danEquivalentRating(db, userId)) : {};
+          if (runningTimer(db, userId) && !activeDanSession(db, userId)) throw new Conflict('请先结束当前计时');
           db.exec('SAVEPOINT dan_start');
           try {
             const session = createDanSession(db, { id: sessionId, userId, kind, tierKey, now, ...band, ...custom });

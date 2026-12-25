@@ -1177,3 +1177,7 @@
 }
 /* The next action remains level in every settlement and at every window size. */
 .dx-result .dx-result-bottom .dx-result-next { transform:none; }
+
+/* Fit the complete settlement to the viewport, including its action buttons. */
+.dx-result { max-height:none; overflow:hidden; }
+html:has(.dx-result[open]) { overflow:hidden; }

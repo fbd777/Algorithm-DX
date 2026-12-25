@@ -83,6 +83,18 @@ function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
 
+/** Keep literal title/ID searches and accept common CF shorthand such as 2305A2. */
+export function problemSearch(query: string): Clause {
+  const like = `%${escapeLike(query)}%`;
+  const cf = /^(?:cf\s*)?(\d+)\s*:?\s*([a-z]\d*)$/i.exec(query.trim());
+  const match = "s.problem_title LIKE ? ESCAPE '\\' OR s.problem_id LIKE ? ESCAPE '\\'";
+  if (!cf) return { sql: `(${match})`, params: [like, like] };
+  return {
+    sql: `(${match} OR (s.platform='codeforces' AND s.problem_id=? COLLATE NOCASE))`,
+    params: [like, like, `${cf[1]}:${cf[2]}`],
+  };
+}
+
 export function buildWhere(f: Filters): Clause {
   const parts: string[] = ['a.is_archived = 0'];
   const params: (string | number)[] = [];
@@ -98,9 +110,9 @@ export function buildWhere(f: Filters): Clause {
     parts.push(SCOPE_SQL[f.scope]);
   }
   if (f.q) {
-    parts.push("(s.problem_title LIKE ? ESCAPE '\\' OR s.problem_id LIKE ? ESCAPE '\\')");
-    const like = `%${escapeLike(f.q)}%`;
-    params.push(like, like);
+    const search = problemSearch(f.q);
+    parts.push(search.sql);
+    params.push(...search.params);
   }
   if (f.since !== null) {
     parts.push('s.submitted_at >= ?');

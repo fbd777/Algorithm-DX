@@ -1,7 +1,6 @@
 import { cfRatingColor } from './cf-rating-colors.js';
 import { inferPracticeKind } from './practice-kind.js';
 import { startAutoSync } from './auto-sync.js';
-import { initDxTimer } from './dx-timer.js';
 import { focusB50Card } from './dx-b50-focus.js';
 import { queryRecords, recordsCsv } from './dx-records.js';
 import { saveB50Image } from './dx-export.js';
@@ -164,9 +163,6 @@ function updatePageNavigation() {
   $('boardPage').hidden = pageView !== 'board';
   $('recordedPage').hidden = pageView !== 'recorded';
   $('practicePageTitle').textContent = labels[pageView];
-  $('practicePageDescription').textContent = pageView === 'history'
-    ? '回看每次练习的用时与成绩，可搜索、排序，并修改或作废记录。'
-    : '记得实际用时就补录，不必补齐刷题历史。不记得用时可以选择不再提醒。';
   setPracticeView(pageView === 'history');
   $('rankTableBtn').hidden = practiceView;
   $('scoringNote').hidden = pageView !== 'board';
@@ -189,11 +185,8 @@ function renderNextStep(data) {
   const pending = data.counts.pendingRecent ?? 0;
   node.hidden = !pending && data.counts.solved > 0;
   const title = pending ? `最近 ${data.reminderDays} 天有 ${pending} 道题可补录` : '从第一道 Codeforces 练习开始';
-  const description = pending ? '记得实际用时就补录；不记得可选择「不再提醒」。无需补齐历史题目。'
-    : data.counts.solved ? '继续练习后同步新题，或记录一次重做。所有已填成绩都能查看上榜状态。'
-    : '先绑定 Codeforces 账号并同步 AC 记录，再回来填写练习用时。';
-  node.append(el('div', {}, [el('strong', { text: title }), el('p', { text: description })]),
-    el('a', { class: 'btn btn-primary', href: !data.counts.solved ? '/' : $(pending ? 'practicePageLink' : 'recordedPageLink').href,
+  node.append(el('strong', { text: title }),
+    el('a', { class: 'btn btn-primary', href: !data.counts.solved ? '/records.html' : $(pending ? 'practicePageLink' : 'recordedPageLink').href,
       text: !data.counts.solved ? '前往 AC 记录' : pending ? '查看近期练习' : '查看全部成绩' }));
 }
 
@@ -244,14 +237,12 @@ function ratingSummary(value) {
 function renderSummary(data) {
   const { board, counts, slots } = data;
   clear($('dxSummary'));
-  const oldSum = board.old.reduce((n, s) => n + (s.score?.rating ?? 0), 0);
-  const newSum = board.current.reduce((n, s) => n + (s.score?.rating ?? 0), 0);
   $('dxSummary').append(
-    ratingSummary(board.rating, `旧题 ${num1(oldSum)} + 新题 ${num1(newSum)}`),
+    ratingSummary(board.rating),
     el('div', { class: 'dx-board-stats' }, [
-      statCard('旧题 Best 35', `${board.oldCount} / ${slots.old}`, `出题日期早于 ${data.year}-01-01 的题`),
-      statCard('新题 Best 15', `${board.currentCount} / ${slots.current}`, `${data.year} 年发布的题目`),
-      statCard('已记录成绩', `${counts.recorded} 题`, '含未进入 B50 的成绩'),
+      statCard('旧题 Best 35', `${board.oldCount} / ${slots.old}`),
+      statCard('新题 Best 15', `${board.currentCount} / ${slots.current}`),
+      statCard('已记录成绩', `${counts.recorded} 题`),
     ]),
   );
 }
@@ -330,14 +321,12 @@ function renderGrids(data) {
   for (const [grid, slots] of [[oldGrid, data.board.old], [newGrid, data.board.current]]) {
     const filled = slots.filter(slot => slot.entry);
     for (const slot of filled) grid.append(slotCard(slot, grid === oldGrid ? 'B35' : 'B15'));
-    if (filled.length < slots.length) grid.append(el('div', { class: 'dx-slot-summary', text: `还有 ${slots.length - filled.length} 个空位 · 继续记录练习，符合条件的成绩会自动入榜` }));
+    if (filled.length < slots.length) grid.append(el('div', { class: 'dx-slot-summary', text: `还有 ${slots.length - filled.length} 个空位` }));
   }
   $('oldCount').textContent = ` ${data.board.oldCount} / ${data.slots.old}`;
   $('newCount').textContent = ` ${data.board.currentCount} / ${data.slots.current}`;
-  $('newHint').textContent = `Best 15 · ${data.year} 年发布的题，按单题 rating 降序`;
-  $('oldHint').textContent = data.board.oldCount
-    ? `Best 35 · 出题日期早于 ${data.year}-01-01 的题，按单题 rating 降序`
-    : `Best 35 · ${data.year} 年以前发布的题目`;
+  $('newHint').textContent = `Best 15 · ${data.year} 年`;
+  $('oldHint').textContent = `Best 35 · ${data.year} 年以前`;
 }
 
 let pendingPage = 0;
@@ -467,10 +456,7 @@ function renderRecorded(data) {
 function scoreActions(item) {
   return [
     el('button', { class: 'btn btn-mini', type: 'button', text: '再练一次', onclick: () => {
-      if (timerController.running()) { $('timerRunning').scrollIntoView({ behavior: 'smooth' }); return; }
-      $('timerProblem').value = item.problemId; $('timerKind').value = 'repeat';
-      $('timerProblem').dispatchEvent(new Event('input'));
-      $('timerForm').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('timerStart').focus();
+      location.assign('/dan.html?' + new URLSearchParams({ mode: 'timer', user: state.userId, problem: item.problemId, kind: 'repeat' }));
     } }),
     el('button', { class: 'btn btn-ghost btn-mini', type: 'button', text: '手动记录', onclick: () => openModal(item, item.problemTitle || item.problemId) }),
   ];
@@ -512,7 +498,7 @@ function renderEmpty(data) {
     $('emptyBody').textContent = '先到「账号管理」绑定 Codeforces 账号并同步，再回来填用时。';
   } else if (!data.counts.recorded) {
     $('emptyTitle').textContent = '从下一次计时练习开始积累成绩';
-    $('emptyBody').textContent = '已有 AC 记录会保留，无需补齐过去的用时。准备好题目和 IDE 后，点击「开始计时」即可。';
+    $('emptyBody').replaceChildren(el('a', { href: '/dan.html?mode=timer&user=' + state.userId, text: '前往计时练习 →' }));
   } else {
     $('emptyTitle').textContent = '没有可计分的题目';
     $('emptyBody').textContent = '已填用时的记录可能在等待题目难度，或出题日期晚于当前年度。请查看「全部成绩」中的状态。';
@@ -934,12 +920,14 @@ async function load(preservePage = false) {
     $('placeholder').hidden = true;
     $('empty').hidden = false;
     $('emptyTitle').textContent = '还没有任何用户';
-    $('emptyBody').textContent = '先到「做题动态」页的账号管理里建一个用户。';
+    $('emptyBody').textContent = '请先在「账号管理」里添加用户。';
     return;
   }
   const params = { user: String(state.userId) };
   const data = await api('/api/dx', params);
   if (requestRevision !== loadRevision) return;
+  const keepHighlight = preservePage && document.querySelector('.dx-b50-arrival') &&
+    state.data?.user === data.user && JSON.stringify(state.data.board) === JSON.stringify(data.board);
   state.data = data;
   state.year = data.year;
   updatePageNavigation();
@@ -947,7 +935,7 @@ async function load(preservePage = false) {
     renderReleaseNotice(data);
     renderSummary(data);
     renderNextStep(data);
-    renderGrids(data);
+    if (!keepHighlight) renderGrids(data);
   } else if (pageView === 'recorded') {
     renderRecorded(data);
   } else {
@@ -1049,7 +1037,7 @@ async function waitForSync(jobId) {
       if (job.error) throw new Error(job.error);
       return job.results ?? [];
     }
-    if (Date.now() > deadline) throw new Error('等待同步超时，去「做题动态」页看同步记录');
+    if (Date.now() > deadline) throw new Error('等待同步超时，请在「账号管理」查看同步记录');
     await sleep(SYNC_POLL_MS);
   }
 }
@@ -1058,7 +1046,7 @@ async function syncLatest() {
   if (state.userId === null) return;
   const accountId = cfAccountId();
   if (accountId === null) {
-    setSyncNotice(`用户 #${state.userId} 没有绑定 Codeforces 账号。先到「做题动态」页的账号管理里绑定，再回来同步。`, true);
+    setSyncNotice(`用户 #${state.userId} 没有绑定 Codeforces 账号。请在「账号管理」绑定后再同步。`, true);
     return;
   }
   const beforePending = new Set((state.data?.pending ?? []).map((p) => p.problemId));
@@ -1073,7 +1061,7 @@ async function syncLatest() {
     let followedNote = '';
     if (attempt.followed) {
       if (result) {
-        followedNote = '另一轮同步正在跑（多半是你在「做题动态」页点的那次），跟着它跑完';
+        followedNote = '正在等待已有同步任务完成';
       } else {
         // 跟着跑完的那轮没覆盖这个 CF 账号（例如从账号管理发起的单账号回补），自己再抓一次。
         setSyncNotice('刚才那轮同步没有覆盖你的 Codeforces 账号，正在单独再抓一次…');
@@ -1181,60 +1169,37 @@ $('userSelect').addEventListener('change', (event) => {
   state.year = null;
   pendingPage=0;$('pendingActionStatus').textContent='';
   recordsPage=0;
-  void timerController.refresh().catch(error=>{$('timerStatus').textContent=error.message;});
   refresh();
 });
 
 updatePageNavigation();
-async function focusResultOnBoard({ userId, problemId }) {
-  if (userId !== state.userId || !state.data) return;
-  const slots = [...state.data.board.old, ...state.data.board.current];
-  if (!slots.some(slot => slot.entry?.problemId === problemId)) return;
-  if (pageView !== 'board') {
-    pageView = 'board';
-    const url = new URL(location.href);
-    url.searchParams.delete('view');
-    history.replaceState(null, '', url);
-    updatePageNavigation();
-    renderReleaseNotice(state.data);
-    renderSummary(state.data);
-    renderNextStep(state.data);
-    renderGrids(state.data);
-    renderEmpty(state.data);
-  }
-  const card = [...document.querySelectorAll('.dx-b50-grid [data-problem-id]')]
-    .find(node => node.dataset.problemId === problemId);
-  if (card) await focusB50Card(card, () => state.userId === userId && pageView === 'board');
-}
-const timerController=initDxTimer({getUser:()=>state.userId,onComplete:()=>load(true),onResultClose:focusResultOnBoard});
+const more = document.querySelector('.dx-more');
+document.addEventListener('click', event => {
+  if (more.open && (!more.contains(event.target) || event.target.closest('.dx-more-menu > *'))) more.open = false;
+});
+document.addEventListener('focusin', event => {
+  if (more.open && !more.contains(event.target)) more.open = false;
+});
+more.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !more.open) return;
+  more.open = false;
+  more.querySelector('summary').focus();
+});
+
 await loadMeta();
-await timerController.refresh().catch(error=>{$('timerStatus').textContent=error.message;});
-// ?resultPreview=1 用样例把结算弹窗直接弹出来：调这块 UI 时不用真做完一道题。
-// 再配 ?achievement=98.7654 能试不同达成率下的排版（段位/数字配色都跟着它走）；
-// ?difficulty=3000 / ?difficulty= 能试题目卡换难度配色、以及「还没难度」那一档（?difficulty= 给空值）；
-// ?rating=2500 能试 DX RATING 那块底板的六档配色（绿/青/蓝/紫/橙/红，见 cf-rating-colors.js）。
-if (pageParams.get('resultPreview') === '1') {
-  const previewDifficulty = pageParams.get('difficulty');
-  const previewRating = pageParams.get('rating');
-  const rating = previewRating === null || previewRating.trim() === ''
-    ? 1523.4 : Number(previewRating);
-  timerController.previewResult({
-    problemId: pageParams.get('problem') ?? '1999A',
-    result: {
-      dailyTrack: 3,
-      difficulty: previewDifficulty === null ? '1700' : (previewDifficulty.trim() === '' ? null : previewDifficulty),
-      title: pageParams.get('title') ?? 'Two Permutations',
-      practiceKind: 'first',
-      seconds: 1837,
-      // 段位不用给：弹窗按达成率自己查表（评级只跟达成率有关），
-      // 这样显示的数字和段位不会打架
-      score: { achievementShown: 98.7654, rating },
-      comparison: { previousScore: { achievementShown: 97.2, rating: rating - 23.3 }, ratingAfter: rating, ratingDelta: 23.3 },
-      verdicts: { AC: 12, WA: 0, TLE: 0, RE: 0, CE: 0 },
-    },
-  });
-}
 await refresh();
+if (pageView === 'board' && pageParams.has('focus') && state.data) {
+  const problem = pageParams.get('focus'), seconds = Number(pageParams.get('seconds'));
+  const url = new URL(location.href);
+  url.searchParams.delete('focus');
+  url.searchParams.delete('seconds');
+  history.replaceState(null, '', url);
+  const { board, user } = state.data;
+  if ([...board.old, ...board.current].some(({ entry }) => entry?.problemId === problem && entry.recordedSeconds === seconds)) {
+    const card = [...document.querySelectorAll('.dx-b50-grid [data-problem-id]')].find(node => node.dataset.problemId === problem);
+    if (card) await focusB50Card(card, () => state.userId === user);
+  }
+}
 if (pageParams.get('add') === '1' && state.userId !== null) {
   openModal({ problemId: pageParams.get('problem') ?? '', platform: pageParams.get('platform') ?? 'codeforces' }, '记录练习');
 }

@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>随机练习 · Algorithm DX</title><link rel="icon" href="/algorithm-dx-icon.svg"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/dan.css"><link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="/dx-result.css"><link rel="stylesheet" href="/maimai-glyphs.css"><link rel="stylesheet" href="/mascot.css">
-<meta name="color-scheme" content="light dark">
-<script>/* 首屏前定好主题，避免先亮后暗 */(function(){try{var t=localStorage.getItem('mm-theme');if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.mmTheme=t;document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.dataset.mmTheme='light';}})();</script>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>练习中心 · Algorithm DX</title><link rel="icon" href="/algorithm-dx-icon.svg"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/dan.css"><link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="/dx-result.css"><link rel="stylesheet" href="/maimai-glyphs.css"><link rel="stylesheet" href="/mascot.css">
+<meta name="color-scheme" content="dark light">
+<script src="/theme-init.js"></script>
 <link rel="stylesheet" href="/vendor/maimai/fonts.css"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/theme-dark.css">
 </head>
 <body class="mm-theme dan-page">
@@ -10,41 +10,58 @@
 <header class="topbar site-header">
   <a class="brand" href="/">
     <span class="mark" aria-hidden="true"></span>
-    <div class="brand-text"><h1>Algorithm DX</h1><p>记录练习，查看进步</p></div>
+    <div class="brand-text"><h1>Algorithm DX</h1></div>
   </a>
   <nav class="nav" id="mmNav" aria-label="主导航">
-    <a class="btn btn-ghost" href="/">AC 记录</a>
-    <a class="btn btn-ghost" href="/circle.html">题友圈</a>
-    <a class="btn btn-ghost" href="/dx.html">DX Rating</a>
-    <a class="btn btn-ghost" href="/dan.html" aria-current="page">随机练习</a>
+    <a class="btn btn-ghost" href="/">主页</a>
+    <a class="btn btn-primary" href="/dan.html" aria-current="page">练习中心</a>
+    <a class="btn nav-group-start btn-ghost" href="/records.html">AC 记录</a>
     <a class="btn btn-ghost" href="/stats.html">练习数据</a>
-    <a class="btn btn-ghost" href="/?admin=1">账号管理</a>
+    <a class="btn btn-ghost" href="/dx.html">DX Rating</a>
+    <a class="btn nav-group-start btn-ghost" href="/circle.html">题友圈</a>
+    <a class="btn nav-group-start btn-ghost" href="/records.html?admin=1">账号管理</a>
     <a class="btn btn-ghost" href="/help.html">使用指南</a>
   </nav>
-    <button class="mm-theme-btn" id="mmThemeBtn" type="button" role="switch" aria-checked="false" aria-label="深色模式" title="切换到深色模式"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="mm-theme-btn__moon" d="M20.2 14.6A8.7 8.7 0 0 1 9.4 3.8a8.7 8.7 0 1 0 10.8 10.8Z"/><circle class="mm-theme-btn__sun" cx="12" cy="12" r="4.7"/></svg></button>
+    <button class="mm-theme-btn" id="mmThemeBtn" type="button" role="switch" aria-checked="true" aria-label="深色模式" title="切换到浅色模式"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="mm-theme-btn__moon" d="M20.2 14.6A8.7 8.7 0 0 1 9.4 3.8a8.7 8.7 0 1 0 10.8 10.8Z"/><circle class="mm-theme-btn__sun" cx="12" cy="12" r="4.7"/></svg></button>
 <button class="mm-menu-btn" id="mmMenuBtn" type="button" aria-expanded="false" aria-controls="mmNav" aria-label="打开菜单">
     <span></span><span></span>
   </button>
 </header><main class="app dan-app">
 
-<section class="dan-hero">
-  <span class="dan-eyebrow">RANDOM PRACTICE · 随机练习</span>
-  <h2>下一道，交给随机。</h2>
-  <p>选好难度，抽一道 Codeforces 题。点击「开始做题」后揭晓题目并开始计时；想多练几道，也可以试试四题挑战。</p>
-</section>
+<nav class="practice-modes" aria-label="练习模式">
+  <a data-mode="timer" href="/dan.html?mode=timer">计时练习<span>TIME ATTACK</span></a>
+  <a data-mode="daily" href="/dan.html?mode=daily">每日一题<span>DAILY</span></a>
+  <a data-mode="single" href="/dan.html?mode=single">随机练习<span>RANDOM</span></a>
+  <a data-mode="challenge" href="/dan.html?mode=challenge">四题挑战<span>CHALLENGE</span></a>
+</nav>
+<a class="btn btn-primary" href="/records.html?admin=1" id="bindAccount" hidden>绑定 Codeforces 账号</a>
+  <section class="dx-timer" id="timerPanel" hidden aria-labelledby="timerTitle">
+    <div class="dx-timer-heading"><div><span class="dx-eyebrow">TIME ATTACK</span><h2 id="timerTitle">计时练习</h2></div><select class="select" aria-label="计时用户" id="timerUser"></select></div>
+    <form id="timerForm" class="dx-timer-form">
+      <label class="field"><span class="field-label">Codeforces 题号或链接</span><input id="timerProblem" class="input" required maxlength="300" placeholder="2259:A 或粘贴题目链接"></label>
+      <label class="field"><span class="field-label">本次练习</span><select id="timerKind" class="select"><option value="unknown">自动识别重做</option><option value="first">首次独立解题</option><option value="repeat">熟题重做</option><option value="assisted">使用提示、题解或 AI</option></select></label>
+      <button id="timerStart" class="btn btn-primary" type="submit">开始计时</button>
+    </form>
+    <div id="timerRunning" hidden>
+      <div class="dx-timer-live"><div><strong id="timerProblemLabel"></strong><p id="timerStarted" class="field-hint"></p></div><output id="timerClock" aria-label="本次已用时间">00:00:00</output><a id="timerProblemLink" class="btn btn-ghost" target="_blank" rel="noreferrer">打开题目 ↗</a></div>
+      <div class="form-actions"><button id="timerCheck" class="btn btn-primary" type="button">已提交，立即检查</button><button id="timerCancel" class="btn btn-ghost" type="button">取消计时（不保存）</button></div>
+      <p id="timerOverdue" class="field-hint" hidden>已超过 24 小时。下一次同步将检查此前的 AC；若没有有效 AC，则结束本次计时。也可以取消后手动记录。</p>
+    </div>
+    <p id="timerStatus" class="field-hint" role="status"></p>
+    <button id="timerResultOpen" class="btn btn-ghost" type="button" hidden>查看本次结算 ↗</button>
+    <div class="practice-links"><a href="/dx.html?view=history" id="timerHistory">练习历史</a><a href="/dx.html?view=practice" id="timerManual">补录用时</a><a href="/help.html#dx">计时规则</a></div>
+  </section>
 
 <p class="dan-msg" id="message" role="status" aria-live="polite"></p>
 
 <section class="dan-grid" id="idle" hidden>
-  <article class="dan-card">
+  <article class="dan-card dan-wide" data-panel="daily" hidden>
     <header><h3>每日一题</h3><span class="dan-chip" id="dailyDate"></span></header>
-    <p class="dan-note" id="dailyBandNote">根据你的练习成绩推荐难度。</p>
     <div id="dailyDifficulty"></div>
     <div class="dan-actions"><button class="btn btn-primary" id="dailyStart" type="button">开始今日一题</button></div>
   </article>
-  <article class="dan-card">
+  <article class="dan-card dan-wide" data-panel="single" hidden>
     <header><h3>随机练习</h3><span class="dan-chip">单题 · 计时</span></header>
-    <p class="dan-note">选择适合自己的难度，或按范围和标签抽题。</p>
     <div class="dan-tiers" id="singleTiers"></div>
     <div class="dan-custom">
       <div class="dan-custom-head"><h4>自定义条件</h4><span class="dan-chip">难度范围 + 标签</span></div>
@@ -54,33 +71,27 @@
           <span>–</span>
           <input type="number" id="customMax" min="800" max="3500" step="100" value="2600" inputmode="numeric">
         </label>
-        <span class="dan-note">可选 800–3500；高于 2600 的评分仅供参考</span>
       </div>
       <div class="dan-tagcloud" id="tagCloud"></div>
       <div class="dan-actions"><span class="dan-tagcount" id="tagCount">不限标签</span><button class="btn btn-primary" id="customStart" type="button">按条件抽一道</button></div>
     </div>
   </article>
-  <article class="dan-card dan-wide">
-    <header><h3>四题挑战</h3><span class="dan-chip">连续 4 道 · 共享 120 分钟</span></header>
-    <p class="dan-note">四道题共用时间槽。前三题有效 AC 恢复 10 分钟，WA、TLE、MLE、RE 每次扣 10 分钟；结算时暂停，准备好再开始下一题。</p>
+  <article class="dan-card dan-wide" data-panel="challenge" hidden>
+    <header><h3>四题挑战</h3><span class="dan-chip">共享 120 分钟 · 前三题 AC 最多 +10 分钟</span></header>
     <div class="dan-tiers" id="challengeTiers"></div>
   </article>
-  <article class="dan-card dan-wide">
+  <article class="dan-card dan-wide" data-panel="challenge" hidden>
     <header><h3>随机挑战</h3><span class="dan-chip">难度 800–2600 · 连续 4 道</span></header>
-    <p class="dan-note">从 800–2600 难度中连续抽四道题，同样使用 120 分钟时间槽。时间耗尽后仍可继续练习，但本轮将不合格。</p>
     <div class="dan-tiers" id="randomTiers"></div>
-    <p class="dan-note dan-note-sub"><strong>小随机</strong>：各个难度抽中的机会相同。<strong>大随机</strong>：每道题抽中的机会相同，题量较多的难度更常出现。</p>
   </article>
 </section>
 
 <section class="dan-active" id="active" hidden aria-label="进行中的练习"></section>
 
-<section class="dan-history">
-  <div class="dan-history-head"><h2>练习记录</h2><button class="btn btn-ghost" id="refresh" type="button">刷新</button></div>
+<section class="dan-history" hidden>
+  <div class="dan-history-head"><h2>抽题记录</h2><button class="btn btn-ghost" id="refresh" type="button">刷新</button></div>
   <div id="history"></div>
 </section>
-
-<p class="dan-disclaimer">抽题会排除本机已同步的提交和计时记录，包括归档账号。开始前同步一次，可减少抽到做过的题。</p>
 
 </main>
 <script type="module" src="/dan.js"></script><a class="mm-top off" href="#" aria-label="回到顶部"><img src="/vendor/maimai/img/common/top.png" alt="TOP"></a>

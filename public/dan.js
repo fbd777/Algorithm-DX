@@ -1,3 +1,4 @@
+import { initDxTimer } from './dx-timer.js';
 import { mascotImage } from './mascot.js';
 import { resultBackground } from './result-background.js';
 import { clearWord, trackLabel, trackNumber, rankWord, scoreNumber, achievementColour, achievementLabel, medalPair, problemCard, cardTone } from './maimai-glyphs.js';
@@ -98,21 +99,107 @@ function ratingDigits(text) {
   return host;
 }
 
+const pageParams = new URLSearchParams(location.search);
+const requested = pageParams.get('mode');
+const modes = document.querySelectorAll('.practice-modes a');
+const mode = [...modes].some(link => link.dataset.mode === requested) ? requested : 'timer';
+const markMode = current => {
+  for (const link of modes) {
+    if (link.dataset.mode === current) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+};
+markMode(mode);
+
 async function boot() {
-  const meta = await get('/api/meta');
-  const users = meta.users ?? [];
-  // 抽题/认定必须绑在本人身上：计时器要拿本人绑定的 CF 账号去核对 AC。
-  const self = users.find((user) => user.is_self) ?? users[0];
-  if (!self) {
-    setMessage('还没有用户。请先在「账号管理」里创建「我」并绑定 Codeforces 账号。', true);
+  const { users, accounts } = await get('/api/meta');
+  const self = users.find(user => user.is_self);
+  const preferred = mode === 'timer' ? users.find(user => user.id === Number(pageParams.get('user'))) : null;
+  userId = (preferred || self)?.id ?? null;
+  const preview = pageParams.get('resultPreview') === '1';
+  if (!preview && !accounts.some(a => a.user_id === userId && a.platform === 'codeforces' && !a.is_archived)) {
+    $('bindAccount').hidden = false;
+    setMessage('请先为' + (preferred ? preferred.name : '自己') + '绑定 Codeforces 账号。');
     return;
   }
-  userId = self.id;
-  await refresh();
+  // Direct timer links skip the random pool. The timer endpoint also checks for active runs.
+  const data = preview || requested === 'timer' ? null : await get(`/api/dan?user=${userId}&tz=${tz}`);
+  const justFinished = !requested && data?.history.some(row => row.finishedAt && data.serverNow - row.finishedAt < FRESH_RUN_SECONDS);
+  if (!data || (!data.active && ((mode === 'timer' && !justFinished) || data.timerRunning))) {
+    markMode('timer');
+    await openTimer(users, accounts);
+    startAutoSync();
+    return;
+  }
+  acceptBoard(data);
+  startAutoSync(refresh);
+}
+
+// Only leave the practice center if this exact result made the B50.
+async function openBoard({ userId, problemId, seconds }) {
+  const { board } = await get('/api/dx?user=' + userId);
+  const selected = [...board.old, ...board.current].some(({ entry }) =>
+    entry?.problemId === problemId && entry.recordedSeconds === seconds);
+  if (selected) location.assign('/dx.html?' + new URLSearchParams({ user: userId, focus: problemId, seconds }));
+}
+
+async function openTimer(users, accounts) {
+  const select = $('timerUser');
+  for (const user of users) {
+    if (accounts.some(a => a.user_id === user.id && a.platform === 'codeforces' && !a.is_archived)) {
+      select.add(new Option(user.name + (user.is_self ? '（我）' : ''), user.id));
+    }
+  }
+  select.value = String(userId);
+  select.onchange = () => location.assign('/dan.html?mode=timer&user=' + select.value);
+  $('timerPanel').hidden = false;
+  $('timerProblem').value = (pageParams.get('problem') || '').slice(0, 300);
+  if (pageParams.get('kind') === 'repeat') $('timerKind').value = 'repeat';
+  for (const id of ['timerHistory', 'timerManual']) $(id).href += '&user=' + userId;
+  const timerController = initDxTimer({
+    getUser: () => userId, onResultClose: openBoard,
+    onActiveRun: () => location.replace('/dan.html?mode=current&user=' + userId),
+  });
+  await timerController.refresh();
+  if (!timerController.running() && !pageParams.has('resultPreview')) {
+    ($('timerProblem').value ? $('timerStart') : $('timerProblem')).focus({ preventScroll: true });
+  }
+  if (pageParams.get('resultPreview') === '1') {
+    const previewDifficulty = pageParams.get('difficulty');
+    const previewRating = pageParams.get('rating');
+    const rating = previewRating === null || previewRating.trim() === ''
+      ? 1523.4 : Number(previewRating);
+    timerController.previewResult({
+      problemId: pageParams.get('problem') ?? '1999A',
+      result: {
+        dailyTrack: 3,
+        difficulty: previewDifficulty === null ? '1700' : (previewDifficulty.trim() === '' ? null : previewDifficulty),
+        title: pageParams.get('title') ?? 'Two Permutations',
+        practiceKind: 'first',
+        seconds: 1837,
+        // 段位不用给：弹窗按达成率自己查表（评级只跟达成率有关），
+        // 这样显示的数字和段位不会打架
+        score: { achievementShown: 98.7654, rating },
+        comparison: { previousScore: { achievementShown: 97.2, rating: rating - 23.3 }, ratingAfter: rating, ratingDelta: 23.3 },
+        verdicts: { AC: 12, WA: 0, TLE: 0, RE: 0, CE: 0 },
+      },
+    });
+  }
 }
 
 async function refresh() {
   const data = await get(`/api/dan?user=${userId}&tz=${tz}`);
+  if (data.timerRunning) {
+    location.replace('/dan.html?mode=timer&user=' + userId);
+    return;
+  }
+  acceptBoard(data);
+}
+
+function acceptBoard(data) {
+  const current = data.active?.kind ?? (mode === 'timer' ? data.history[0]?.kind ?? 'single' : mode);
+  markMode(current);
+  for (const panel of document.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== current;
   board = data;
   clockOffset = data.serverNow - Date.now() / 1000;
   render();
@@ -124,7 +211,6 @@ function render() {
   renderIdle();
   renderActive();
   renderHistory();
-  if (!board.poolReady) setMessage('首次使用需要加载题库，选择任意档位即可开始。');
   schedule();
   drainSheet();
 }
@@ -188,11 +274,8 @@ function tierButton(tier, kind) {
   const button = el('button', 'dan-tier');
   button.type = 'button';
   button.append(el('strong', '', tier.name.replace('段位', '')));
-  // 随机段位的限时随抽到的难度走，报不出一个确定的数字，就照实说。
-  const timing = kind === 'challenge' ? '共享 120 分钟 · AC 恢复时间' : tier.perStageLimit
-    ? '限时按当题难度'
-    : kind === 'challenge' ? `每道限时 ${fmtLimit(tier.limitSeconds)}` : `限时 ${fmtLimit(tier.limitSeconds)}`;
-  button.append(el('small', '', `${tier.minRating}–${tier.maxRating} · ${timing}`));
+  const timing = kind === 'challenge' ? '' : ' · 限时 ' + fmtLimit(tier.limitSeconds);
+  button.append(el('small', '', `${tier.minRating}–${tier.maxRating}${timing}`));
   if (tier.draw === 'problem') button.append(el('small', 'dan-tier-warn', '每道题的抽中机会相同'));
   else if (tier.perStageLimit) button.append(el('small', 'dan-tier-warn', '每个难度的抽中机会相同'));
   button.disabled = busy;
@@ -206,19 +289,11 @@ function renderIdle() {
   if (session) return;
 
   $('dailyDate').textContent = board.dateKey ?? '';
-  // 每日一题的难度带按水平定：把带子说出去，用户才知道「今天的难度为什么是这个」。
-  const bandNote = $('dailyBandNote');
-  const band = board.dailyBand;
-  if (band?.center !== null && band?.center !== undefined) {
-    bandNote.textContent = `根据当前成绩，推荐难度 ${band.minRating}–${band.maxRating}。`;
-  } else {
-    bandNote.textContent = '还没有计时成绩，暂从 800–2600 难度中推荐。';
-  }
   const dailyHost = $('dailyDifficulty');
   dailyHost.replaceChildren();
   if (board.daily) dailyHost.append(difficultyNode(board.daily.difficulty, '今日难度 · CF 官方 Rating'));
   else dailyHost.append(el('p', 'dan-note', board.poolReady ? '推荐范围内暂无可抽题目。' : '题库尚未加载。'));
-  $('dailyStart').disabled = busy || !board.daily;
+  $('dailyStart').disabled = busy || (board.poolReady && !board.daily);
 
   const singles = $('singleTiers');
   singles.replaceChildren(...(board.tiers ?? []).map((tier) => tierButton(tier, 'single')));
@@ -383,10 +458,7 @@ function renderHistory() {
   const host = $('history');
   host.replaceChildren();
   const runs = board.history ?? [];
-  if (!runs.length) {
-    host.append(el('p', 'dan-note', '还没有练习记录，先抽一道试试吧。'));
-    return;
-  }
+  host.closest('.dan-history').hidden = !runs.length;
   for (const run of runs) host.append(runCard(run));
 }
 
@@ -1201,5 +1273,4 @@ $('customStart').addEventListener('click', () => {
 $('refresh').addEventListener('click', () => refresh().catch((error) => setMessage(error.message, true)));
 
 boot()
-  .then(() => startAutoSync(() => refresh()))
   .catch((error) => setMessage(error.message, true));

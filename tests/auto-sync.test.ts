@@ -35,6 +35,24 @@ test('navigation follows existing job instead of creating another', async () => 
   assert.match(f.messages.at(-1)!, /部分平台/);
 });
 
+test('returning to a record page checks for new submissions after the shared cooldown', async () => {
+  let nextAutoAt = Date.now() + 60000, posts = 0;
+  const check = createSyncController({
+    request: async (_: string, options?: any) => {
+      if (options?.method === 'POST') posts++;
+      return { revision: 'same', job: null, nextAutoAt };
+    },
+    refresh: async () => {},
+  });
+  await check(true);
+  assert.equal(posts, 0);
+  nextAutoAt = 0;
+  await check();
+  assert.equal(posts, 0);
+  await check(true);
+  assert.equal(posts, 1);
+});
+
 test('idle tabs see completion even when next job is already running', async () => {
   const f = fixture(); await f.check();
   f.status('b', { running: true }); await f.check();

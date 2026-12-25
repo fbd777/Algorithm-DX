@@ -33,7 +33,7 @@ export function createSyncController({ request, refresh, notice = () => {}, onJo
   };
 }
 
-export function startAutoSync(refresh = async () => {}) {
+export function startAutoSync(refresh = async () => {}, { syncOnReturn = false } = {}) {
   const node = document.createElement('span');
   node.className = 'auto-sync-status';
   node.setAttribute('role', 'status');
@@ -81,6 +81,8 @@ export function startAutoSync(refresh = async () => {}) {
   window.addEventListener('online', () => tick(true));
   window.addEventListener('pageshow', event => { if (event.persisted) tick(true); });
   window.addEventListener('pagehide', () => { ++generation; clearTimeout(timer); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+  // Returning from a contest should fetch new results, even if the local
+  // revision has not changed. The server's shared cooldown still applies.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(syncOnReturn); });
   void tick(true);
 }

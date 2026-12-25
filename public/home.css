@@ -1,0 +1,136 @@
+body.mm-theme .home {
+  display:grid; gap:clamp(20px,2vw,28px);
+  padding-block:clamp(26px,3vw,42px) 48px;
+  color:var(--mm-navy); font-weight:700;
+}
+.home [hidden] {display:none!important}
+body.mm-theme .home a {color:inherit; text-decoration:none}
+.home-player, .home-option, .home-race, .home-footer {
+  background:var(--panel); border-radius:var(--mm-card-radius);
+  box-shadow:8px 9px 0 var(--mm-card-shadow-color);
+}
+.home-player {
+  display:grid; align-items:center; grid-template-columns:1.65fr repeat(3,.83fr) 1.25fr;
+  padding:20px 30px; gap:12px;
+}
+.home-profile {display:flex; align-items:center; min-width:0; gap:14px}
+.home-avatar {
+  flex:none; display:grid; place-items:center; position:relative;
+  background:linear-gradient(140deg,#b7fffe,#e9ceff);
+  border:3px solid var(--panel); box-shadow:0 0 0 3px #97e8f4;
+  border-radius:20px; height:68px; width:68px; overflow:hidden;
+  color:#5340a3; font-size:32px;
+}
+.home-avatar img {position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
+.home-identity {display:grid; gap:4px; min-width:0}
+.home-identity strong {font-size:21px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.35}
+.home-identity canvas {width:min(160px,100%)}
+.home-identity #welcome {color:var(--accent); font-size:14px}
+.home-stat {display:block; text-align:center; border-left:1px solid var(--border-soft); font-size:13px}
+.home-stat span:first-child {display:block; color:var(--text-dim); font-size:14px}
+.home-stat strong {font-size:30px; line-height:1.22; font-variant-numeric:tabular-nums; margin-right:2px}
+.home-week {display:flex; justify-content:space-between; gap:4px; align-items:flex-end}
+.home-week a {display:grid; justify-items:center; padding:5px 2px; gap:6px; font-size:12px; flex:auto}
+.home-week i {display:block; background:#ab94ed; border-radius:10px; width:12px}
+.home-week a:last-child i, .home-week a:hover i {background:#ff6796}
+body.mm-theme .home-player a:hover {color:var(--accent)}
+.home-race {
+  position:relative; overflow:hidden; isolation:isolate;
+  background:linear-gradient(110deg,#4931b9 0%,#7946e5 44%,#ad72fc 64%,#4cbbfd 98%);
+  border:4px solid var(--panel); display:flex; align-items:center;
+  min-height:clamp(240px,21vw,295px); color:white;
+}
+.home-race::before,.home-race::after {content:""; inset:0; position:absolute; z-index:-2}
+.home-race::before {
+  background:radial-gradient(circle,#ffffff52 1.6px,transparent 2px) 0 0/14px 14px;
+  mask-image:linear-gradient(90deg,#0001,#000);
+}
+.home-race::after {
+  background:repeating-linear-gradient(125deg,transparent 0 29%,#fff2 29% 30%,transparent 30% 31%,#fff1 31% 38%,transparent 38% 50%);
+}
+.home-art {position:absolute; inset:0 0 0 auto; width:44%; z-index:-1; pointer-events:none}
+.home-art svg {position:absolute; width:100%; height:100%; inset:0 0 0 -15%}
+.home-bear {position:absolute; width:35%; aspect-ratio:460/495; top:50%; right:3%; transform:translateY(-46%); overflow:hidden; filter:drop-shadow(0 5px 0 #30266d44)}
+.home-bear img {position:absolute; width:182.608696%; max-width:none; height:auto; left:-53.260870%; top:-13.131313%}
+.home-launch {padding:30px 0 34px clamp(24px,4vw,52px); width:56%}
+.home-kicker {display:flex; gap:12px; align-items:center; font:900 italic 15px/1.3 Arial,sans-serif; letter-spacing:3px; color:#fff597}
+.home-kicker::before {content:""; width:34px; height:16px; transform:skew(-15deg); background:repeating-conic-gradient(white 0 25%, transparent 25% 50%) 0/16px 16px}
+body.mm-theme .home-launch h2 {
+  margin:6px 0 24px; font-size:clamp(34px,3.65vw,52px); line-height:1.25;
+  color:white; text-shadow:0 4px #402d9b; font-weight:900; letter-spacing:1px; overflow-wrap:anywhere;
+}
+#quickStart {display:flex; align-items:stretch; gap:10px}
+#quickProblem {
+  background:white; flex:auto; min-width:0; padding:0 20px; min-height:54px;
+  border-radius:17px; border:0; color:#182963; font:700 16px var(--mm-sans);
+  box-shadow:0 5px #33258466;
+}
+#quickProblem::placeholder {color:#687297; font-weight:500}
+#quickProblem:focus-visible {outline:3px solid #fff28a; outline-offset:3px}
+.home #quickStart button, body.mm-theme .home #resume {
+  background:linear-gradient(white -60%,#ffed75 22%,#ffcb46); padding:0 23px;
+  display:inline-flex; gap:12px; align-items:center; justify-content:center;
+  border-radius:17px; min-height:54px; border:0; color:#442b73;
+  font:900 19px/1.25 var(--mm-sans); cursor:pointer; box-shadow:0 5px #ee962e;
+  white-space:nowrap; transition:transform .15s;
+}
+#quickStart button span {font-size:24px}
+#quickStart button:hover, #resume:hover {transform:translateY(-3px)}
+#homeError {color:white}
+.home-options {display:grid; grid-template-columns:repeat(3,1fr); gap:22px}
+.home-option {
+  --tint:#ffbc40; --tone:#a55600; --pale:#fff2c5;
+  display:flex; align-items:center; gap:18px; padding:26px 22px;
+  position:relative; overflow:hidden; transition:transform .18s;
+}
+.home-option.single {--tint:#39dec4; --tone:#007770; --pale:#ccfff4}
+.home-option.challenge {--tint:#ff79a5; --tone:#c93271; --pale:#ffe2ef}
+.home-option::before {content:""; position:absolute; height:7px; top:0; background:var(--tint); inset-inline:19%; border-radius:0 0 12px 12px}
+.home-option svg {width:64px; flex:none; background:var(--pale); border-radius:21px; padding:9px; color:var(--tone); transform:rotate(-6deg)}
+.home-option strong,.home-option small {display:block}
+.home-option strong {font-size:clamp(18px,1.8vw,24px); line-height:1.45; font-weight:900}
+.home-option small {font:900 11px/1.6 Arial,sans-serif; letter-spacing:1.8px; color:var(--tone)}
+[data-mm-theme="dark"] .home-option small {color:var(--tint)}
+.home-option b {margin-left:auto; border-radius:50%; background:var(--pale); color:var(--tone); width:32px; text-align:center; font:700 28px/32px Arial}
+.home-option:hover {transform:translateY(-5px)}
+.home-footer,.home-build {display:flex; align-items:center; flex-wrap:wrap; gap:10px}
+.home-footer {padding:12px 24px; font-size:14px; gap:14px}
+.home-build strong {background:var(--accent-soft); padding:3px 10px; border-radius:16px; font-weight:900}
+.home-community {margin-left:auto}
+body.mm-theme .home #releaseLink,#checkUpdates {color:var(--accent); font-weight:800}
+#checkUpdates {cursor:pointer; font-size:14px; padding:6px; background:none; border:0}
+.home-footer a:hover,#checkUpdates:hover {text-decoration:underline}
+@media (max-width:1020px) {
+  .home-player {padding:18px; grid-template-columns:1.9fr 1fr 1fr 1fr}
+  .home-week {display:none}
+  .home-option {padding:20px 14px; gap:10px}
+  .home-option svg {width:50px}
+  .home-launch {width:61%; padding-left:24px}
+  .home-art {width:40%}
+}
+@media (max-width:760px) {
+  .home-player {grid-template-columns:repeat(3,1fr)}
+  .home-profile {grid-column:1/-1}
+  .home-stat {border:0; font-size:12px}
+  .home-stat strong {font-size:23px}
+  .home-options {grid-template-columns:1fr}
+  .home-option {padding-inline:22px; gap:18px}
+  .home-launch {width:100%; padding:25px 16px}
+  .home-art {width:33%; bottom:50%}
+  #quickStart {flex-wrap:wrap}
+  #quickProblem {font-size:14px}
+  #quickStart button {flex:auto}
+  .home-community {margin:0}
+  body.mm-theme .home-launch h2 {font-size:27px; max-width:73%}
+}
+@media (min-width:1021px) and (max-height:820px) {
+  body.mm-theme .home {gap:20px; padding-block:26px 24px}
+  .home-player {padding-block:14px}
+  .home-race {min-height:230px}
+  .home-launch {padding-block:24px}
+  body.mm-theme .home-launch h2 {font-size:40px; margin-bottom:18px}
+  .home-option {padding-block:20px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .home-option, #quickStart button, #resume {transition:none}
+}

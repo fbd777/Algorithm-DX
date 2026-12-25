@@ -3,47 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<script>/* 首屏前定好主题，避免先亮后暗 */(function(){try{var t=localStorage.getItem('mm-theme');if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.mmTheme=t;document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.dataset.mmTheme='light';}})();</script>
+<meta name="color-scheme" content="dark light">
+<script src="/theme-init.js"></script>
 <title>Algorithm DX · 练习数据</title>
 <link rel="icon" type="image/svg+xml" href="/algorithm-dx-icon.svg">
 <link rel="stylesheet" href="/vendor/maimai/fonts.css"><link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/theme-dark.css">
 </head>
-<body class="mm-theme"><iframe class="mm-bg-frame" data-src="/bg.html" title="" aria-hidden="true" tabindex="-1" scrolling="no"></iframe>
+<body class="mm-theme stats-page"><iframe class="mm-bg-frame" data-src="/bg.html" title="" aria-hidden="true" tabindex="-1" scrolling="no"></iframe>
 
 <header class="topbar site-header">
   <a class="brand" href="/">
     <span class="mark" aria-hidden="true"></span>
-    <div class="brand-text"><h1>Algorithm DX</h1><p>记录练习，查看进步</p></div>
+    <div class="brand-text"><h1>Algorithm DX</h1></div>
   </a>
   <nav class="nav" id="mmNav" aria-label="主导航">
-    <a class="btn btn-ghost" href="/">AC 记录</a>
-    <a class="btn btn-ghost" href="/circle.html">题友圈</a>
-    <a class="btn btn-ghost" href="/dx.html">DX Rating</a>
-    <a class="btn btn-ghost" href="/dan.html">随机练习</a>
+    <a class="btn btn-ghost" href="/">主页</a>
+    <a class="btn btn-ghost" href="/dan.html">练习中心</a>
+    <a class="btn nav-group-start btn-ghost" href="/records.html">AC 记录</a>
     <a class="btn btn-primary" href="/stats.html" aria-current="page">练习数据</a>
-    <a class="btn btn-ghost" href="/?admin=1">账号管理</a>
+    <a class="btn btn-ghost" href="/dx.html">DX Rating</a>
+    <a class="btn nav-group-start btn-ghost" href="/circle.html">题友圈</a>
+    <a class="btn nav-group-start btn-ghost" href="/records.html?admin=1">账号管理</a>
     <a class="btn btn-ghost" href="/help.html">使用指南</a>
   </nav>
-  <button class="mm-theme-btn" id="mmThemeBtn" type="button" role="switch" aria-checked="false" aria-label="深色模式" title="切换到深色模式"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="mm-theme-btn__moon" d="M20.2 14.6A8.7 8.7 0 0 1 9.4 3.8a8.7 8.7 0 1 0 10.8 10.8Z"/><circle class="mm-theme-btn__sun" cx="12" cy="12" r="4.7"/></svg></button>
+  <button class="mm-theme-btn" id="mmThemeBtn" type="button" role="switch" aria-checked="true" aria-label="深色模式" title="切换到浅色模式"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="mm-theme-btn__moon" d="M20.2 14.6A8.7 8.7 0 0 1 9.4 3.8a8.7 8.7 0 1 0 10.8 10.8Z"/><circle class="mm-theme-btn__sun" cx="12" cy="12" r="4.7"/></svg></button>
   <button class="mm-menu-btn" id="mmMenuBtn" type="button" aria-expanded="false" aria-controls="mmNav" aria-label="打开菜单">
     <span></span><span></span>
   </button>
 </header>
 <main class="app">
   
-  <div class="stats-toolbar"><div><span class="stats-eyebrow">PRACTICE INSIGHTS</span><h2>每一次尝试，都看得见</h2><p>从每日积累到解题分布，回顾你的练习节奏。</p></div><div><button id="saveStatsImage" class="btn btn-primary" type="button" disabled>保存统计图片</button><p id="exportStatus" class="analytics-note" aria-live="polite">导出 PNG · 图片在本机生成</p></div></div>
-  <section id="heatmapHost" class="heatmap-top" aria-label="年度 AC 热力图"><p class="analytics-note">正在读取热力图…</p></section>
-  <section class="filters" aria-label="统计对象">
+  <div class="stats-toolbar"><div><span class="stats-eyebrow">PRACTICE INSIGHTS</span><h2>练习数据</h2></div><div><button id="saveStatsImage" class="btn btn-primary" type="button" disabled>保存统计图片</button><p id="exportStatus" class="stats-status" aria-live="polite"></p></div></div>
+  <section class="stats-filters" aria-label="统计对象">
     <label class="filter-group"><span class="filter-label">用户</span><select id="statsUser" class="select"><option value="me">仅我</option><option value="all">我和关注的人</option></select></label>
     <label class="filter-group"><span class="filter-label">平台</span><select id="statsPlatform" class="select"><option value="">全部平台</option></select></label>
-    <span class="analytics-note">用户影响全部版面；平台筛选今日与历史统计；历史日期不影响今日版面。</span>
   </section>
-  <p id="statsCoverage" class="analytics-note">统计以本地已同步记录为准，历史未回补完整时可能低于平台实际数量。</p>
-  <section id="todayHost" class="today-panel" aria-label="今日练习"><p class="analytics-note">正在读取今日练习…</p></section>
+  <p id="statsCoverage" class="stats-status" role="status"></p>
+  <section id="heatmapHost" class="heatmap-top" aria-label="年度 AC 热力图"><p class="stats-status">正在读取热力图…</p></section>
+  <section id="todayHost" class="today-panel" aria-label="今日练习"><p class="stats-status">正在读取今日练习…</p></section>
   <div id="analyticsHost"></div>
-  <footer class="foot"><a href="/?admin=1">账号管理与数据同步</a><span class="foot-note"><a href="/help.html#sync">数据说明</a></span></footer>
+  <footer class="foot"><a href="/records.html?admin=1">账号管理与数据同步</a><span class="foot-note"><a href="/help.html#statistics">数据说明</a></span></footer>
 </main>
 <script src="/stats-page.js" type="module"></script>
 <a class="mm-top off" href="#" aria-label="回到顶部"><img src="/vendor/maimai/img/common/top.png" alt="TOP"></a>

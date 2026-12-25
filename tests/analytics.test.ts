@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { openDatabase, Repository } from '../src/db/database.ts';
 import { submission } from '../src/fetchers/common.ts';
 import { getAnalytics } from '../src/server/analytics.ts';
-import type { Filters } from '../src/server/queries.ts';
+import { listProblems, type Filters } from '../src/server/queries.ts';
 import { periodBounds, heatmapDates, shiftPeriodDate } from '../public/analytics.js';
 import { difficultyLabel, languageLabel, mergeLanguages } from '../public/stat-labels.js';
 
@@ -34,6 +34,29 @@ test('heatmap uses one rolling year or a full calendar year, including leap day'
   assert.deepEqual(heatmapDates('2024',new Date(2026,8,24)),{start:'2024-01-01',end:'2024-12-31'});
   const range=heatmapDates('2024');
   assert.equal((Date.parse(range.end)-Date.parse(range.start))/86400000+1,366);
+});
+test('unrated CF contest ACs appear in the feed and local-day totals before difficulty is published', () => {
+  const db = openDatabase(':memory:');
+  try {
+    const repo = new Repository(db);
+    const account = repo.addAccount(repo.createUser('Me', true), 'codeforces', 'me');
+    const midnight = time('2026-09-20T16:00:00Z');
+    repo.saveSubmissions(account, ['A','B','C'].map((index, i) => submission('codeforces', {
+      submission_id: String(i + 1), problem_id: '2305:' + index, problem_title: 'Contest problem',
+      problem_url: 'https://codeforces.com/contest/2305/problem/' + index,
+      status: 'AC', raw_status: 'OK', submitted_at: midnight - 2 + i, difficulty: null,
+    })));
+    const yesterday = { ...f, until: midnight - 1, status: 'ac' as const };
+    assert.deepEqual(listProblems(db, yesterday, 10, 0).items.map(r => r.problem_id), ['2305:B','2305:A']);
+    for (const q of ['2305A', 'CF2305a', '2305:A']) {
+      const page = listProblems(db, { ...yesterday, q }, 10, 0);
+      assert.equal(page.total, 1);
+      assert.equal(page.items[0].difficulty, null);
+      assert.ok(page.items[0].solved);
+    }
+    assert.deepEqual(getAnalytics(db, f, midnight + 60).days.map(d => [d.date, d.solved, d.ac]),
+      [['2026-09-20', 2, 2], ['2026-09-21', 1, 1]]);
+  } finally { db.close(); }
 });
 test('daily analytics distinguish repeat AC, first AC, local midnight, gaps and contest IDs', () => {
   const db = openDatabase(':memory:');

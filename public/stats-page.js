@@ -8,7 +8,7 @@ const user = document.getElementById('statsUser');
 const platform = document.getElementById('statsPlatform');
 const url = new URLSearchParams(location.search);
 const analytics = initAnalytics(() => refresh(false));
-const heatmap = initHeatmap(document.getElementById('heatmapHost'), syncUrl);
+const heatmap = initHeatmap(document.getElementById('heatmapHost'), syncUrl, peopleParams);
 let revision = 0;
 let heatRevision = 0;
 let detailReady = false, heatReady = false;
@@ -20,7 +20,7 @@ const updateSave = () => { saveButton.disabled = !detailReady || !heatReady; };
 saveButton.addEventListener('click', async () => {
   saveButton.disabled = true;
   const message = document.getElementById('exportStatus'); message.textContent = '正在生成统计图片…';
-  try { await saveStatisticsImage(); message.textContent = 'PNG 已生成，已发起下载。'; }
+  try { await saveStatisticsImage(); message.textContent = ''; }
   catch(error) { message.textContent = `保存失败：${error.message}`; }
   finally { updateSave(); }
 });
@@ -28,7 +28,7 @@ saveButton.addEventListener('click', async () => {
 function peopleParams() {
   if (user.value === 'me') return { scope: 'me' };
   if (user.value !== 'all') return { user: user.value };
-  return { scope: 'all' };
+  return { scope: 'all', user: 'all' };
 }
 function syncUrl() {
   const params = new URLSearchParams(peopleParams());
@@ -91,7 +91,7 @@ async function boot() {
     heatmap.error(); analytics.error();
   }
 }
-boot().finally(() => startAutoSync(() => refresh(true, true)));
+boot().finally(() => startAutoSync(() => refresh(true, true), { syncOnReturn: true }));
 // An open dashboard must move to the new local day even without new submissions.
 let displayedDay = new Date().toLocaleDateString();
 setInterval(() => {

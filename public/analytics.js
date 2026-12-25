@@ -1,5 +1,5 @@
 import { chart } from './stat-charts.js';
-import { difficultyLabel, difficultyColor, difficultyNote, platformNames, mergeLanguages } from './stat-labels.js';
+import { difficultyLabel, difficultyColor, platformNames, mergeLanguages } from './stat-labels.js';
 const make = (tag, text, cls) => {
   const node = document.createElement(tag);
   if (text != null) node.textContent = text;
@@ -79,7 +79,7 @@ export function initAnalytics(onChange) {
   };
   visibility();
   form.append(periodField.box, anchorField.box, endField.box, navigation, apply); head.append(form); panel.append(head);
-  const message = make('p', '', 'analytics-note'); message.setAttribute('role', 'status'); panel.append(message);
+  const message = make('p', '', 'stats-status'); message.setAttribute('role', 'status'); panel.append(message);
   const body = make('div'); panel.append(body);
   document.getElementById('analyticsHost').append(panel);
   const applySelection = () => {
@@ -108,13 +108,14 @@ export function initAnalytics(onChange) {
     params: () => bounds,
     syncUrl(search) { search.set('period', committed.period); if (committed.period !== 'all') search.set('date', committed.date); if (committed.period === 'custom') search.set('end', committed.end); },
     loading() { body.style.opacity = '.45'; panel.setAttribute('aria-busy', 'true'); },
-    error() { body.replaceChildren(make('p', '统计读取失败，请重新应用筛选。', 'analytics-note')); body.style.opacity = ''; panel.removeAttribute('aria-busy'); },
+    error() { body.replaceChildren(make('p', '统计读取失败，请重新应用筛选。', 'stats-status')); body.style.opacity = ''; panel.removeAttribute('aria-busy'); },
     render(data) {
       body.replaceChildren(); body.style.opacity = ''; panel.removeAttribute('aria-busy');
       const s = data.summary;
-      message.textContent = `${data.start} — ${data.end} · UTC${-new Date().getTimezoneOffset() >= 0 ? '+' : ''}${-new Date().getTimezoneOffset() / 60} · 按所选日期、平台和用户统计。`;
+      message.textContent = '';
+      panel.dataset.range = `${data.start} — ${data.end}`;
       const metrics = make('div', null, 'analytics-metrics');
-      for (const [label, value] of [['AC 提交', s.ac], ['首次 AC 题数', s.fresh], ['提交通过率', `${s.acRate.toFixed(1)}%`], ['最长连续 AC', `${s.longest} 天`], ['截至期末连续 AC', `${s.current} 天`], ['单日最多 AC 题数', s.bestDay]]) {
+      for (const [label, value] of [['AC 提交', s.ac], ['首次 AC 题数', s.fresh], ['提交通过率', `${s.acRate.toFixed(1)}%`], ['最长连续 AC', `${s.longest} 天`], ['截至期末连续 AC', `${s.current} 天`], ['单日最多 AC', s.bestDay]]) {
         const tile = make('div'); tile.append(make('span', label), make('strong', value)); metrics.append(tile);
       }
       body.append(metrics);
@@ -125,12 +126,19 @@ export function initAnalytics(onChange) {
         const key = d.toISOString().slice(0,monthly ? 7 : 10); if (!trend.has(key)) trend.set(key,0);
       }
       for (const d of data.days) { const key = d.date.slice(0,monthly ? 7 : 10); trend.set(key,(trend.get(key)||0)+d.submissions); }
-      charts.append(chart(monthly ? '提交趋势 · 按月' : '提交趋势 · 按日', [...trend].map(([label,count])=>({label,count})), '全部判题结果 · 横轴为日期，纵轴为提交次数 · 缺失日期补零', 'line'));
-      charts.append(chart('判题结果',data.verdicts,'每次提交的判题结果及占比','donut'),chart('编程语言',mergeLanguages(data.languages),'按提交次数统计，保留语言版本差异','donut'),chart('AC 题目标签',data.tags,'每题每标签计一次；多标签题会出现在多个分类。'),chart('24 小时提交分布',data.hours,'按当前时区统计 · 横轴为小时，纵轴为提交次数','columns'));
-      for (const d of data.difficulties) charts.append(chart(`${platformNames[d.platform]||d.platform} · AC 题目难度`,d.items.map(r=>({...r,label:difficultyLabel(d.platform,r.label),color:difficultyColor(d.platform,r.label)})),difficultyNote(d.platform)));
+      charts.append(
+        chart(monthly ? '提交趋势 · 按月' : '提交趋势 · 按日', [...trend].map(([label, count]) => ({ label, count })), 'line'),
+        chart('判题结果', data.verdicts, 'donut'),
+        chart('编程语言', mergeLanguages(data.languages), 'donut'),
+        chart('AC 题目标签', data.tags),
+        chart('24 小时提交分布', data.hours, 'columns'),
+      );
+      for (const { platform, items } of data.difficulties) {
+        charts.append(chart(`${platformNames[platform] || platform} · AC 题目难度`, items.map(row => ({
+          ...row, label: difficultyLabel(platform, row.label), color: difficultyColor(platform, row.label),
+        }))));
+      }
       body.append(charts);
-      const source = make('a','统计维度参考 Codeforces Analytics'); source.href = 'https://greasyfork.org/en/scripts/465176/code'; source.target = '_blank'; source.rel = 'noopener';
-      body.append(source);
     },
   };
 }
@@ -143,9 +151,9 @@ export function heatmapDates(selected, today = new Date()) {
   return { start: start.toISOString().slice(0,10), end: end.toISOString().slice(0,10) };
 }
 
-export function initHeatmap(target, onChange) {
+export function initHeatmap(target, onChange, peopleParams) {
   let selected = new URLSearchParams(location.search).get('heatYear') || 'recent';
-  let metric = 'solved', source = null;
+  let metric = 'solved', source = null, selectedDay = null;
   const render = () => {
     if (!source) return;
     const currentYear = new Date().getFullYear();
@@ -154,6 +162,8 @@ export function initHeatmap(target, onChange) {
     if (selected !== 'recent' && !years.includes(Number(selected))) selected = 'recent';
     const bounds = heatmapDates(selected);
     const data = {...bounds, days: source.days.filter(d => d.date >= bounds.start && d.date <= bounds.end)};
+    if (selectedDay < bounds.start || selectedDay > bounds.end) selectedDay = null;
+    const scope = peopleParams();
       const heat = make('section', null, 'analytics-chart');
       const heatHead = make('div', null, 'analytics-head'); heatHead.append(make('h3', '每日 AC 热力图'));
       const yearSelect = make('select', null, 'select'); yearSelect.setAttribute('aria-label', '热力图年份');
@@ -164,33 +174,57 @@ export function initHeatmap(target, onChange) {
       mode.value = metric; heatHead.append(mode); heat.append(heatHead);
       const map = new Map(data.days.map(d => [d.date, d]));
       const plot = make('div');
-      const detail = make('p', '悬停、聚焦或点击日期查看数量。', 'analytics-note'); detail.setAttribute('aria-live','polite');
+      const detail = make('div', null, 'heat-detail');
+      const counts = make('span');
+      counts.setAttribute('aria-live', 'polite');
+      const records = make('a', '查看当天 AC');
+      records.hidden = true;
+      detail.append(counts, records);
       const legend = make('div', null, 'heat-legend'); legend.append(make('span','少'));
       for(let n = 0; n < 5; n++) legend.append(make('i', null, `heat-cell level-${n}`));
-      legend.append(make('span','多 · 颜色按当前范围最大值分级'));
+      legend.append(make('span','多'));
       const draw = () => {
         plot.replaceChildren();
         const max = Math.max(1, ...data.days.map(d => d[metric]));
         const start = new Date(`${data.start}T00:00:00Z`), finish = new Date(`${data.end}T00:00:00Z`);
         {
-          plot.append(make('h4', `${data.start} — ${data.end}`));
+          heat.dataset.range = `${data.start} — ${data.end}`;
           const scroll = make('div', null, 'heat-scroll'); const grid = make('div', null, 'heat-grid');
-          const calendar = make('div'); const months = make('div', null, 'heat-months');
+          const calendar = make('div', null, 'heat-calendar'); const months = make('div', null, 'heat-months');
           const a = new Date(start), b = new Date(finish);
           const padding = (a.getUTCDay() + 6) % 7;
+          const weeks = Math.ceil((padding + 1 + (b - a) / 86400000) / 7);
+          calendar.style.setProperty('--weeks', String(weeks));
           let index = padding;
           for (let i = 0; i < padding; i++) grid.append(make('span',null,'heat-spacer'));
           for (let d = a; d <= b; d.setUTCDate(d.getUTCDate() + 1)) {
-            if (d.getUTCDate() === 1 || index === padding) {
+            const week = Math.floor(index / 7);
+            if (d.getUTCDate() === 1 && week <= weeks - 2) {
               const label = make('span', `${d.getUTCMonth() + 1}月`);
-              label.style.left = `${Math.floor(index / 7) * 18}px`; months.append(label);
+              label.style.gridColumn = String(week + 1);
+              months.append(label);
             }
             const date = d.toISOString().slice(0,10), row = map.get(date), value = row?.[metric] || 0;
             const level = value ? Math.min(4, Math.ceil(value / max * 4)) : 0;
             const cell = make('button', null, `heat-cell level-${level}`); cell.type = 'button';
             const label = `${date} · AC ${row?.solved || 0} 题 · 首次 AC ${row?.fresh || 0} 题 · AC 提交 ${row?.ac || 0} 次 · 总提交 ${row?.submissions || 0} 次`;
             cell.title = label; cell.setAttribute('aria-label', label);
-            for (const event of ['mouseenter','focus','click']) cell.addEventListener(event, () => { detail.textContent = label; });
+            cell.addEventListener('mouseenter', () => {
+              if (!selectedDay) counts.textContent = label;
+            });
+            const selectDay = () => {
+              selectedDay = date;
+              grid.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+              cell.setAttribute('aria-pressed', 'true');
+              counts.textContent = label;
+              const params = new URLSearchParams({ ...scope, status: 'ac', date });
+              records.href = '/records.html?' + params;
+              records.hidden = !row?.solved;
+            };
+            cell.setAttribute('aria-pressed', 'false');
+            if (date === selectedDay) selectDay();
+            cell.addEventListener('focus', selectDay);
+            cell.addEventListener('click', selectDay);
             grid.append(cell); index++;
           }
           const labels = make('div',null,'heat-weekdays'); for (const label of ['一','二','三','四','五','六','日']) labels.append(make('span',label));
@@ -198,13 +232,15 @@ export function initHeatmap(target, onChange) {
         }
       };
       mode.addEventListener('change', () => { metric = mode.value; draw(); }); draw();
-      heat.append(plot,legend,detail,make('p','题数按「平台 + 题号」去重，排除洛谷比赛临时编号；同题不同天通过会在各天计数。首次 AC 以所选用户范围内已同步的全部历史为准。热力图汇总所选用户的全部平台，不受下方统计时间和平台筛选影响。','analytics-note'));
+      const footer = make('div', null, 'heat-footer');
+      footer.append(detail, legend);
+      heat.append(plot, footer);
       target.replaceChildren(heat);
 
   };
   return {
     render(data) { source = data; render(); },
     selection: () => selected,
-    error() { target.replaceChildren(make('p','热力图读取失败，请刷新重试。','analytics-note')); },
+    error() { target.replaceChildren(make('p','热力图读取失败，请刷新重试。','stats-status')); },
   };
 }

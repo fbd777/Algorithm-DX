@@ -131,7 +131,6 @@ html[data-mm-theme="dark"],
   color: var(--mm-navy);
   text-shadow: 0 2px 8px rgba(0, 0, 0, .55);
 }
-[data-mm-theme="dark"] body.mm-theme .analytics-note,
 [data-mm-theme="dark"] body.mm-theme #message,
 [data-mm-theme="dark"] body.mm-theme .dan-msg,
 [data-mm-theme="dark"] body.mm-theme .dan-disclaimer,
@@ -188,11 +187,11 @@ html[data-mm-theme="dark"],
 }
 
 /* 落在背景花纹上的那几处小字：浅色层给的是白底板，这里换成夜色底板 */
-[data-mm-theme="dark"] body.mm-theme .app > .analytics-note,
+[data-mm-theme="dark"] body.mm-theme .app > .stats-status,
 [data-mm-theme="dark"] body.mm-theme .app > #message,
 [data-mm-theme="dark"] body.mm-theme .app > .dan-msg,
 [data-mm-theme="dark"] body.mm-theme .circle-main > #message,
-[data-mm-theme="dark"] body.mm-theme .heatmap-top > .analytics-note,
+[data-mm-theme="dark"] body.mm-theme .heatmap-top > .stats-status,
 [data-mm-theme="dark"] body.mm-theme .help-page > p {
   background: var(--mm-night-surface-2);
   box-shadow: 0 8px 20px -14px rgba(0, 0, 0, .9);
@@ -250,11 +249,6 @@ html[data-mm-theme="dark"],
 [data-mm-theme="dark"] body.mm-theme .ac-page .card-stats .k { color: var(--mm-night-muted); }
 [data-mm-theme="dark"] body.mm-theme .ac-page .card-stats .v { color: var(--mm-night-ink); }
 [data-mm-theme="dark"] body.mm-theme .dx-card.is-empty { color: var(--mm-night-muted); }
-[data-mm-theme="dark"] body.mm-theme .dx-more a {
-  background: var(--mm-night-surface-2);
-  border-color: var(--mm-night-line);
-  color: var(--mm-navy);
-}
 [data-mm-theme="dark"] body.mm-theme .dx-ranked,
 [data-mm-theme="dark"] body.mm-theme .dx-rank,
 [data-mm-theme="dark"] body.mm-theme .today-total { color: #7ef0a4; }

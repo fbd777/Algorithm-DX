@@ -16,22 +16,25 @@ function fixture() {
   add(repo.addAccount(me,'codeforces','me'),'codeforces','self','AC',2000,'self');
   add(repo.addAccount(hidden,'codeforces','hidden'),'codeforces','hidden','AC',2000,'hidden');
   add(old,'codeforces','old','AC',3000,'old'); db.prepare('UPDATE accounts SET is_archived=1 WHERE id=?').run(old);
-  return {db,repo,friend,hidden,empty,add};
+  return {db,repo,me,friend,hidden,empty,add};
 }
-test('circle isolates followed people and paginates tied timestamps without losing attempts',()=>{
- const {db,friend,empty}=fixture();try {
+test('circle includes self and followed people and paginates tied timestamps without losing attempts',()=>{
+ const {db,me,friend,empty}=fixture();try {
   db.exec('PRAGMA query_only=ON');
-  const first=getCircle(db,filters,null); assert.equal(first.items.length,30); assert.equal(first.people.length,2);
+  const first=getCircle(db,filters,null); assert.equal(first.items.length,30); assert.equal(first.people.length,3);
+  assert.equal(first.people[0].id,me); assert.equal(first.people[0].is_self,1);
+  assert.equal(first.items[0].is_self,1);
+  assert.deepEqual(getCircle(db,{...filters,userId:me},null).items.map(r=>r.problem_id),['self']);
   assert.equal(first.people.find(p=>p.id===friend)?.submissions,65); assert.equal(first.people.find(p=>p.id===empty)?.submissions,0);
   const second=getCircle(db,filters,first.next),third=getCircle(db,filters,second.next);
-  const all=[...first.items,...second.items,...third.items]; assert.equal(all.length,65); assert.equal(new Set(all.map(r=>r.id)).size,65); assert.equal(third.next,null);
-  assert.ok(all.every(r=>r.user_id===friend)); assert.ok(all.some(r=>r.status==='WA'));
+  const all=[...first.items,...second.items,...third.items]; assert.equal(all.length,66); assert.equal(new Set(all.map(r=>r.id)).size,66); assert.equal(third.next,null);
+  assert.ok(all.slice(1).every(r=>r.user_id===friend)); assert.ok(all.some(r=>r.status==='WA'));
  }finally{db.close();}
 });
 test('circle filters people, status, dates, literal search, and archived accounts explicitly',()=>{
  const {db,repo,friend,hidden,add}=fixture();try {
   assert.equal(getCircle(db,{...filters,userId:hidden},null,true).items.length,0);
-  assert.equal(getCircle(db,{...filters,since:1001},null).items.length,0);
+  assert.equal(getCircle(db,{...filters,since:1001},null).items.length,1);
   assert.ok(getCircle(db,{...filters,status:'unac'},null).items.every(r=>r.status!=='AC'));
   assert.equal(getCircle(db,{...filters,platforms:['luogu']},null).items.length,0);
   assert.equal(getCircle(db,{...filters,q:'%'},null).items.length,0);

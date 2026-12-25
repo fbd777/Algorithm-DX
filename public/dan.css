@@ -5,6 +5,34 @@
  * 既有类与变量，避免又开一套视觉语言（这是 public/ 下每个页面一致的做法）。
  */
 
+/* Practice center */
+.practice-modes {
+  display:grid; grid-template-columns: repeat(4,minmax(0,1fr));
+  gap:8px; padding:10px; border-radius:var(--mm-card-radius);
+  background:var(--panel); box-shadow:var(--mm-card-shadow);
+}
+body.mm-theme .practice-modes a {
+  display:grid; justify-items:center; align-content:center; gap:3px; padding:13px 4px;
+  font-weight:800; font-size:18px; line-height:1.35; color:var(--mm-navy);
+  border-radius:calc(var(--mm-card-radius) - 6px); text-decoration:none;
+}
+.practice-modes a span {font-size:11px; letter-spacing:1.6px; font-weight:900}
+body.mm-theme .practice-modes a:hover {background:var(--accent-soft)}
+body.mm-theme .practice-modes [aria-current="page"] {background:linear-gradient(115deg,#674ad0,#9748db); color:white}
+body.mm-theme .practice-modes [aria-current="page"]:hover {background:#674ad0}
+body.mm-theme .dan-app [hidden] {display:none!important}
+body.mm-theme .dan-app .dx-timer {margin:0; background:var(--panel)}
+body.mm-theme .dan-app #timerClock {color:var(--accent)}
+body.mm-theme .dan-app #timerStatus {font-size:14px; color:var(--text)}
+.practice-links {display:flex; gap:20px; font-weight:700; font-size:14px; border-top:1px solid var(--border-soft); margin-top:22px; padding-top:18px}
+body.mm-theme .practice-links a {color:var(--accent)}
+body.mm-theme .dan-app .dan-history-head {background:var(--panel); border-radius:22px; padding:12px 24px}
+body.mm-theme .dan-app .dan-msg:not(:empty) {background:var(--panel); border-radius:22px; padding:12px 24px}
+body.mm-theme .dan-app .dan-msg:not(.error) {color:var(--text)}
+@media (max-width:650px) {
+  .practice-modes {grid-template-columns:1fr 1fr}
+}
+
 .dan-app { display: grid; gap: 18px; max-width: 1080px; }
 
 .dan-hero {

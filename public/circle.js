@@ -35,28 +35,32 @@ function params() {
   for (const [id,key] of [['platform','platform'],['status','status'],['query','q'],['period','period']]) if ($(id).value && $(id).value !== 'all') p.set(key,$(id).value);
   return p;
 }
+function displayName(name, isSelf) {
+  return isSelf && name !== '我' ? name + '（我）' : name;
+}
 function renderPeople() {
   $('peopleCount').textContent = `${people.length} 位`;
   $('people').replaceChildren();
-  const all = {id:'',name:'全部题友',solved:null};
+  const all = {id:'',name:'全部动态',solved:null};
   const q = $('peopleSearch').value.trim().toLowerCase();
-  for (const person of [all,...people.filter(p=>p.name.toLowerCase().includes(q))]) {
+  const matches = people.filter(p=>displayName(p.name, p.is_self).toLowerCase().includes(q));
+  for (const person of [all,...matches]) {
     const button = el('button','circle-person'); button.type = 'button'; button.setAttribute('aria-pressed',String(String(person.id)===selected));
-    const text = el('span'); text.append(el('strong','',person.name),el('small','',person.solved === null ? '关注的人 · 最新动态' : `${person.solved} 题已通过 · ${person.submissions} 次提交`));
+    const text = el('span'); text.append(el('strong','',displayName(person.name, person.is_self)),el('small','',person.solved === null ? '我和关注的人' : `${person.solved} 题已通过 · ${person.submissions} 次提交`));
     button.append(avatar(person),text); button.addEventListener('click',()=>choose(String(person.id))); $('people').append(button);
   }
-  if (q && !people.some(p=>p.name.toLowerCase().includes(q))) $('people').append(el('p','circle-note','没有找到这位题友'));
+  if (q && !matches.length) $('people').append(el('p','circle-note','没有找到这位题友'));
 }
 function choose(id) { selected = id; includeArchived = false; next = null; void refresh(); }
 function renderProfile() {
   const host = $('profile'); host.replaceChildren();
-  $('feedTitle').textContent = selected ? 'TA 的做题动态' : '题友的新鲜事';
+  $('feedTitle').textContent = selected ? '做题动态' : '最新动态';
   if (!selected) return;
   const person = people.find(p=>String(p.id)===selected);
   if (!person) { host.append(el('p','circle-empty','这位用户未被关注或已不存在，请从左侧选择题友。')); return; }
   const box = el('section','circle-profile');
-  box.append(el('span','circle-eyebrow','题友的个人空间'),el('h2','',person.name),el('p','',`当前账号已收录 ${person.submissions} 次提交，通过 ${person.solved} 道题。最近练习：${date(person.last_at)}`));
-  const links = el('div','circle-links'); links.append(link('题目档案',`/?user=${selected}`),link('练习统计与热力图',`/stats.html?user=${selected}`),link('DX 成绩',`/dx.html?user=${selected}`)); box.append(links);
+  box.append(el('span','circle-eyebrow',person.is_self ? '我的个人空间' : '题友的个人空间'),el('h2','',person.name),el('p','',`当前账号已收录 ${person.submissions} 次提交，通过 ${person.solved} 道题。最近练习：${date(person.last_at)}`));
+  const links = el('div','circle-links'); links.append(link('题目档案',`/records.html?user=${selected}`),link('练习统计与热力图',`/stats.html?user=${selected}`),link('DX 成绩',`/dx.html?user=${selected}`)); box.append(links);
   const owned = accounts.filter(a=>String(a.user_id)===selected);
   const active = owned.filter(a=>!a.is_archived);
   const archived = owned.filter(a=>a.is_archived && a.stored_submissions > 0);
@@ -95,7 +99,7 @@ function renderProfile() {
     item.append(body);
     const wrap=el('div','circle-account-wrap');wrap.append(item);
     if(!account.is_archived && account.history?.supported && !account.history_complete) {
-      if(account.prerequisite || account.historyPrerequisite) {const setup=link('配置登录后回补','/?admin=1');setup.classList.add('circle-setup');wrap.append(setup);}
+      if(account.prerequisite || account.historyPrerequisite) {const setup=link('配置登录后回补','/records.html?admin=1');setup.classList.add('circle-setup');wrap.append(setup);}
       else {
         const button=el('button','btn btn-ghost circle-backfill','回补历史');button.type='button';button.disabled=backfillState.busy;
         button.setAttribute('aria-label',`回补 ${labels[account.platform]||account.platform} ${account.handle} 的历史`);
@@ -106,7 +110,7 @@ function renderProfile() {
   }
   if (!active.length) detail.append(el('p','circle-note','还没有绑定平台账号，添加账号并同步后就能看到动态。'));
   const footer=el('div','circle-coverage-footer');
-  footer.append(el('small','','可见历史已回补 ≠ 全部评测记录。'),link('管理账号与同步', '/?admin=1'));
+  footer.append(link('管理账号与同步', '/records.html?admin=1'));
   detail.append(footer); box.append(detail);
   if (archived.length) {
     const label = el('label','circle-archive'); const input = el('input'); input.type='checkbox'; input.checked=includeArchived;
@@ -120,7 +124,7 @@ function renderItem(row) {
   const day = new Date(row.submitted_at*1000).toLocaleDateString('zh-CN');
   if (day !== lastDay) { $('feed').append(el('h3','circle-day',day)); lastDay = day; }
   const card = el('article','circle-card'); const head = el('div','circle-card-head');
-  const name = el('button','circle-name',row.user_name); name.type='button'; name.addEventListener('click',()=>choose(String(row.user_id)));
+  const name = el('button','circle-name',displayName(row.user_name, row.is_self)); name.type='button'; name.addEventListener('click',()=>choose(String(row.user_id)));
   const identity = el('div'); identity.append(name,el('div','circle-meta',`${labels[row.platform] || row.platform} · ${date(row.submitted_at)}${row.is_archived ? ' · 归档账号' : ''}`));
   const face = el('button','circle-face'); face.type='button'; face.setAttribute('aria-label',`查看 ${row.user_name} 的个人空间`);
   face.append(avatar({id:row.user_id,name:row.user_name})); face.addEventListener('click',()=>choose(String(row.user_id)));
@@ -149,7 +153,7 @@ async function refresh(append=false) {
     people=body.people; next=body.next; renderPeople(); if (!append) renderProfile();
     for (const item of body.items) renderItem(item);
     if (!$('feed').children.length) {
-      const empty=el('div','circle-empty'); empty.append(el('h3','',!people.length ? '从关注一位题友开始' : '这里暂时没有动态'),el('p','',!people.length ? '添加题友的平台账号，同步后就能在这里相遇。' : '试试其他筛选条件；若还没有同步记录，请在账号管理中同步或回补历史。'),link(!people.length ? '＋ 添加题友' : '管理账号与同步','/?admin=1')); $('feed').append(empty);
+      const empty=el('div','circle-empty'); empty.append(el('h3','',!people.length ? '从关注一位题友开始' : '这里暂时没有动态'),el('p','',!people.length ? '添加题友的平台账号，同步后就能在这里相遇。' : '试试其他筛选条件；若还没有同步记录，请在账号管理中同步或回补历史。'),link(!people.length ? '＋ 添加题友' : '管理账号与同步','/records.html?admin=1')); $('feed').append(empty);
     }
     $('more').hidden=!next; $('message').textContent=next ? '按提交时间倒序 · 点击题友名字查看个人空间' : body.items.length || append ? '已显示当前筛选下的全部本地记录' : '';
   } catch(error) { if (current===version) { $('message').textContent=`读取失败：${error.message}。请点击“${append ? '查看更多动态' : '刷新动态'}”重试。`; $('more').hidden=!(append && next); } }
@@ -167,6 +171,6 @@ await refresh();
 let syncInitialized = false;
 startAutoSync(async()=>{
   metaReady=false;
-  if (!syncInitialized || !$('feed').children.length) { syncInitialized=true; await refresh(); }
+  if (!syncInitialized || !$('feed').children.length || window.scrollY === 0) { syncInitialized=true; await refresh(); }
   else $('message').textContent='本地数据已更新，点击“刷新动态”查看；当前阅读位置已保留。';
-});
+}, { syncOnReturn: true });

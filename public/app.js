@@ -1,3 +1,4 @@
+import { periodBounds } from './analytics.js';
 import { openCfGroups } from './cf-groups.js';
 import { openMatijiImport } from './matiji-import.js';
 import { startAutoSync } from './auto-sync.js';
@@ -69,7 +70,7 @@ const state = {
   limit: PAGE_SIZE,
   items: [],
   total: 0,
-  filters: { platforms: [], user: 'all', status: 'all', q: '' },
+  filters: { platforms: [], user: 'all', status: 'all', q: '', date: '' },
   detailOpen: new Set(),
   detailCache: new Map(),
   unacOpen: false,
@@ -250,6 +251,7 @@ function filterParams() {
   if (state.filters.user !== 'all') params.user = String(state.filters.user);
   if (state.filters.status !== 'all') params.status = state.filters.status;
   if (state.filters.q) params.q = state.filters.q;
+  if (state.filters.date) Object.assign(params, periodBounds('day', state.filters.date));
   return params;
 }
 
@@ -917,11 +919,10 @@ function setAdminOpen(open) {
   document.body.classList.toggle('account-page', open);
   document.title = `Algorithm DX · ${open ? '账号管理' : 'AC 记录'}`;
   const heading = document.querySelector('.ac-page-heading');
-  heading.querySelector('h2').textContent = open ? '账号管理' : '每一次通过，都值得记录';
+  heading.querySelector('h2').textContent = open ? '账号管理' : 'AC 记录';
   heading.querySelector('.stats-eyebrow').textContent = open ? 'ACCOUNTS & SYNC' : 'PRACTICE JOURNAL';
-  heading.querySelector('p').textContent = open ? '管理平台账号、登录配置和历史同步。' : '汇集各平台的解题足迹，回看尝试，也发现下一步。';
   for (const link of document.querySelectorAll('.site-header .nav a')) {
-    const active = link.getAttribute('href') === (open ? '/?admin=1' : '/');
+    const active = link.getAttribute('href') === (open ? '/records.html?admin=1' : '/records.html');
     link.classList.toggle('btn-primary', active);
     link.classList.toggle('btn-ghost', !active);
     if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
@@ -1118,6 +1119,7 @@ function metaRow(item) {
   }
   if (item.difficulty !== null) row.append(el('span', { class: `badge diff ${difficultyClass(item.platform, item.difficulty)}`, text: difficultyLabel(item.platform, item.difficulty) }));
   else if(item.rating_state)row.append(el('span',{class:'badge',text:item.rating_state==='unrated'?'原题未评级':'待核对原题'}));
+  else if (item.platform === 'codeforces') row.append(el('span', { class: 'badge', text: '暂无难度评级', title: 'AC 正常计入统计，题目有难度评级后可计算 DX 成绩。' }));
   if(item.source_url)row.append(el('a',{class:'badge',href:item.source_url,target:'_blank',rel:'noopener',text:'原题 '+item.source_problem_id}));
   const identity = el('div', { class: 'ac-card-identity', text: `${item.user_name} · ${shortAccountLabel(item)}` });
   if (item.ac_count > 1) row.append(el('span', { class: 'badge', text: `AC ${item.ac_count} 次` }));
@@ -1266,17 +1268,6 @@ function renderFeed() {
   $('acCount').textContent = solved.length ? `${solved.length}` : '';
   $('unacCount').textContent = unsolved.length ? `${unsolved.length}` : '';
 
-  if (showAc) {
-    $('acHint').textContent = state.filters.status === 'all'
-      ? `本轮取回 ${solved.length} 个已 AC 题目`
-      : `共 ${state.total} 个已 AC 题目，已显示 ${solved.length} 个`;
-  }
-  if (showUnac) {
-    $('unacHint').textContent = state.filters.status === 'unac'
-      ? `共 ${state.total} 个未 AC 题目，已显示 ${unsolved.length} 个`
-      : `${unsolved.length} 个（默认收起）`;
-  }
-
   if (showUnac) setUnacOpen(state.filters.status === 'unac' ? true : state.unacOpen);
 
   const pager = $('pager');
@@ -1377,6 +1368,7 @@ function syncUrl() {
   search.set('user', String(state.filters.user));
   if (state.filters.status !== 'all') search.set('status', state.filters.status);
   if (state.filters.q) search.set('q', state.filters.q);
+  if (state.filters.date) search.set('date', state.filters.date);
   if (state.adminOpen) search.set('admin', '1');
   const qs = search.toString();
   history.replaceState(null, '', qs ? `?${qs}` : location.pathname);
@@ -1394,6 +1386,10 @@ function readUrl() {
   const status = search.get('status');
   state.filters.status = status === 'ac' || status === 'unac' ? status : 'all';
   state.filters.q = search.get('q') ?? '';
+  const date = $('recordDate');
+  date.value = search.get('date') ?? '';
+  if (!date.validity.valid) date.value = '';
+  state.filters.date = date.value;
   state.adminOpen = search.get('admin') === '1';
 }
 
@@ -1462,15 +1458,21 @@ function bindEvents() {
   $('resetFilters').addEventListener('click', () => {
     clearTimeout(searchTimer);
     const self = String(state.meta?.users.find(user => user.is_self)?.id ?? 'all');
-    state.filters = { platforms: [], user: self, status: 'all', q: '' };
+    state.filters = { platforms: [], user: self, status: 'all', q: '', date: '' };
     $('userSelect').value = self;
     $('searchInput').value = '';
+    $('recordDate').value = '';
     renderPlatformChipsOnly();
     for (const tab of $('statusTabs').querySelectorAll('.tab')) {
       const active = tab.dataset.status === 'all';
       tab.classList.toggle('is-active', active);
       tab.setAttribute('aria-selected', String(active));
     }
+    reload();
+  });
+  $('recordDate').addEventListener('change', event => {
+    if (!event.target.reportValidity()) return;
+    state.filters.date = event.target.value;
     reload();
   });
   $('searchInput').addEventListener('input', (event) => {
@@ -1496,7 +1498,9 @@ async function boot() {
   setAdminOpen(state.adminOpen);
   $('searchInput').value = state.filters.q;
   for (const tab of $('statusTabs').querySelectorAll('.tab')) {
-    tab.classList.toggle('is-active', tab.dataset.status === state.filters.status);
+    const active = tab.dataset.status === state.filters.status;
+    tab.classList.toggle('is-active', active);
+    tab.setAttribute('aria-selected', String(active));
   }
 
   showPlaceholder(true);
@@ -1517,4 +1521,4 @@ async function boot() {
   }
 }
 
-boot().finally(() => startAutoSync(async () => { state.detailCache.clear(); await refreshAll(true); }));
+boot().finally(() => startAutoSync(async () => { state.detailCache.clear(); await refreshAll(true); }, { syncOnReturn: true }));
